@@ -9,86 +9,106 @@
   </head>
 
   <body>
-    <main class="container">
-      <h1>Welcome to EVR</h1>
-      <p id="app-version" role="status">Loading version…</p>
+    <header class="toolbar">
+      <div class="app-name">
+        <h1>EVR</h1>
+        <p id="app-version" role="status">Loading version…</p>
+      </div>
+      <p id="active-connection" class="connection-summary">
+        Loading LM Studio settings…
+      </p>
+      <button id="connection-open" type="button" aria-haspopup="dialog">
+        LM Studio settings
+      </button>
+    </header>
 
-      <section id="local-chat" aria-labelledby="chat-title">
-        <h2 id="chat-title">Local chat</h2>
-        <details id="connection-settings">
-          <summary id="connection-settings-label">LM Studio settings</summary>
-          <form id="connection-form">
-            <fieldset
-              id="connection-fields"
-              aria-labelledby="connection-settings-label"
-              disabled
+    <main class="workspace" aria-label="Local chat">
+      <section
+        id="chat-transcript"
+        class="transcript"
+        aria-label="Latest exchange"
+        tabindex="0"
+      >
+        <div class="column">
+          <div id="chat-empty" class="empty">
+            <h2>Local chat</h2>
+            <p>Send a message to your LM Studio model.</p>
+          </div>
+
+          <article id="chat-turn" class="turn" hidden>
+            <section class="prompt" aria-labelledby="prompt-label">
+              <h2 id="prompt-label">You</h2>
+              <p id="chat-prompt"></p>
+            </section>
+            <section
+              id="chat-answer"
+              class="answer"
+              aria-labelledby="reply-label"
+              hidden
             >
-              <label for="connection-port">Port</label>
-              <input
-                id="connection-port"
-                type="number"
-                min="1"
-                max="65535"
-                step="1"
-                required
-              />
-              <label for="connection-model">Model ID</label>
-              <input
-                id="connection-model"
-                type="text"
-                maxlength="200"
-                spellcheck="false"
-                autocomplete="off"
-                required
-              />
-              <button type="submit">Save settings</button>
-            </fieldset>
-          </form>
-        </details>
-        <p id="connection-status" role="status">Loading LM Studio settings…</p>
-        <form id="chat-form">
+              <h2 id="reply-label">EVR</h2>
+              <p id="chat-reply"></p>
+            </section>
+          </article>
+        </div>
+      </section>
+
+      <div class="composer-bar">
+        <form id="chat-form" class="column composer">
           <label for="chat-message">Message to EVR</label>
           <textarea
             id="chat-message"
-            rows="4"
+            rows="2"
             maxlength="2000"
             required
           ></textarea>
-          <div class="chat-actions">
-            <button id="chat-send" type="submit">Send message</button>
-            <button id="chat-stop" type="button" disabled>Stop</button>
+          <div class="composer-actions">
+            <p id="chat-status" role="status"></p>
+            <div class="button-group">
+              <button id="chat-stop" type="button" disabled>Stop</button>
+              <button id="chat-send" class="primary" type="submit" disabled>
+                Send message
+              </button>
+            </div>
           </div>
         </form>
-        <p id="chat-status" role="status"></p>
-        <p id="chat-reply" hidden></p>
-      </section>
-
-      <div class="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/src/assets/vite.svg" class="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img
-            src="/src/assets/tauri.svg"
-            class="logo tauri"
-            alt="Tauri logo"
-          />
-        </a>
-        <a href="https://www.typescriptlang.org/docs" target="_blank">
-          <img
-            src="/src/assets/typescript.svg"
-            class="logo typescript"
-            alt="typescript logo"
-          />
-        </a>
       </div>
-      <p>Click on the Tauri logo to learn more about the framework</p>
-
-      <form class="row" id="greet-form">
-        <input id="greet-input" placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
-      </form>
-      <p id="greet-msg"></p>
     </main>
+
+    <dialog
+      id="connection-settings"
+      aria-labelledby="connection-settings-label"
+    >
+      <div class="dialog-heading">
+        <h2 id="connection-settings-label">LM Studio settings</h2>
+        <form method="dialog">
+          <button id="connection-close" type="submit" autofocus>Close</button>
+        </form>
+      </div>
+      <form id="connection-form">
+        <fieldset id="connection-fields" disabled>
+          <label for="connection-port">Port</label>
+          <input
+            id="connection-port"
+            type="number"
+            min="1"
+            max="65535"
+            step="1"
+            required
+          />
+          <label for="connection-model">Model ID</label>
+          <input
+            id="connection-model"
+            type="text"
+            maxlength="200"
+            spellcheck="false"
+            autocomplete="off"
+            required
+          />
+          <button class="primary" type="submit">Save settings</button>
+        </fieldset>
+        <p id="connection-status" role="status"></p>
+      </form>
+    </dialog>
   </body>
 </html>

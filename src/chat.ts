@@ -19,6 +19,11 @@ export function setupChat(): void {
   const stopButton = document.querySelector<HTMLButtonElement>("#chat-stop");
 
   const status = document.querySelector<HTMLParagraphElement>("#chat-status");
+  const transcript = document.querySelector<HTMLElement>("#chat-transcript");
+  const empty = document.querySelector<HTMLElement>("#chat-empty");
+  const turn = document.querySelector<HTMLElement>("#chat-turn");
+  const prompt = document.querySelector<HTMLParagraphElement>("#chat-prompt");
+  const answer = document.querySelector<HTMLElement>("#chat-answer");
   const reply = document.querySelector<HTMLParagraphElement>("#chat-reply");
 
   if (
@@ -27,12 +32,17 @@ export function setupChat(): void {
     !sendButton ||
     !stopButton ||
     !status ||
+    !transcript ||
+    !empty ||
+    !turn ||
+    !prompt ||
+    !answer ||
     !reply
   ) {
     throw new Error("The local chat form is missing a required element.");
   }
 
-  const connectionFields = setupConnectionSettings(sendButton);
+  const setConnectionBusy = setupConnectionSettings(sendButton);
 
   let activeRequestId: number | null = null;
   let stopping = false;
@@ -78,11 +88,15 @@ export function setupChat(): void {
     }
 
     sendButton.disabled = true;
-    connectionFields.disabled = true;
+    setConnectionBusy(true);
 
     messageInput.readOnly = true;
+    empty.hidden = true;
+    prompt.textContent = message;
+    turn.hidden = false;
     reply.textContent = "";
-    reply.hidden = true;
+    answer.hidden = true;
+    transcript.scrollTop = 0;
     status.textContent = "Waiting for LM Studio…";
 
     let acceptingChunks = true;
@@ -100,8 +114,8 @@ export function setupChat(): void {
         }
 
         reply.append(event.text);
-        if (reply.hidden) {
-          reply.hidden = false;
+        if (answer.hidden) {
+          answer.hidden = false;
           if (!stopping) {
             status.textContent = "EVR is replying…";
           }
@@ -114,14 +128,14 @@ export function setupChat(): void {
       });
 
       if (completedReply === null) {
-        status.textContent = reply.hidden
+        status.textContent = answer.hidden
           ? "Stopped."
           : "Stopped. Partial reply shown.";
         return;
       }
 
       reply.textContent = completedReply.content;
-      reply.hidden = false;
+      answer.hidden = false;
       messageInput.value = "";
       const usage = completedReply.usage;
       status.textContent = usage
@@ -130,7 +144,7 @@ export function setupChat(): void {
     } catch (error: unknown) {
       const message =
         typeof error === "string" ? error : "Could not get a reply. Try again.";
-      status.textContent = reply.hidden
+      status.textContent = answer.hidden
         ? message
         : `${message} Partial reply shown.`;
     } finally {
@@ -139,7 +153,7 @@ export function setupChat(): void {
       stopping = false;
       stopButton.disabled = true;
       sendButton.disabled = false;
-      connectionFields.disabled = false;
+      setConnectionBusy(false);
 
       messageInput.readOnly = false;
       if (document.activeElement === document.body) {

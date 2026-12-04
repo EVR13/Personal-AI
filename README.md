@@ -20,6 +20,7 @@ EVR saves the port and model ID in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.sq
 ## Project layout
 
 - `index.html` and `src/` contain the interface.
+- `src/chat.ts` displays the latest exchange in memory and handles streaming and Stop. `src/connection-settings.ts` controls the settings dialog and the saved model and port shown in the header.
 - `src-tauri/` contains Rust commands, Tauri permissions, and Windows packaging configuration.
 - `package.json` supplies the packaged app version. The desktop app reads that version at runtime.
 - `CHANGELOG.md` tracks changes under Unreleased until a release is verified.

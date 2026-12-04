@@ -18,7 +18,7 @@
         Loading LM Studio settings…
       </p>
       <button id="connection-open" type="button" aria-haspopup="dialog">
-        LM Studio settings
+        Settings
       </button>
     </header>
 
@@ -80,12 +80,13 @@
       aria-labelledby="connection-settings-label"
     >
       <div class="dialog-heading">
-        <h2 id="connection-settings-label">LM Studio settings</h2>
+        <h2 id="connection-settings-label">Settings</h2>
         <form method="dialog">
           <button id="connection-close" type="submit" autofocus>Close</button>
         </form>
       </div>
       <form id="connection-form">
+        <h3 class="settings-section-title">LM Studio</h3>
         <fieldset id="connection-fields" disabled>
           <label for="connection-port">Port</label>
           <input
@@ -109,6 +110,22 @@
         </fieldset>
         <p id="connection-status" role="status"></p>
       </form>
+
+      <section id="vault-settings" aria-labelledby="vault-settings-label">
+        <h3 id="vault-settings-label" class="settings-section-title">
+          Obsidian vault
+        </h3>
+        <p id="vault-path"></p>
+        <div class="button-group">
+          <button id="vault-choose" type="button" disabled>
+            Choose vault folder
+          </button>
+          <button id="vault-disconnect" type="button" disabled>
+            Disconnect vault
+          </button>
+        </div>
+        <p id="vault-status" role="status"></p>
+      </section>
     </dialog>
   </body>
 </html>

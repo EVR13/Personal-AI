@@ -11,6 +11,7 @@
 - Added Stop for active replies, preserving the original draft and any visible partial text.
 - Displayed LM Studio's input and output token counts for completed replies when reported.
 - Added editable LM Studio port and model settings that persist across app restarts.
+- Added Obsidian vault selection, restart persistence, and a disconnect action in Settings.
 
 ### Changed
 

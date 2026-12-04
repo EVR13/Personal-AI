@@ -36,8 +36,8 @@ impl ConnectionSettings {
     }
 }
 
-fn database_error(error: rusqlite::Error) -> String {
-    format!("Could not access EVR connection settings. {error}")
+pub(crate) fn database_error(error: rusqlite::Error) -> String {
+    format!("Could not access EVR settings. {error}")
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), String> {
@@ -48,29 +48,40 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(database_error)?;
 
-    match version {
-        0 => transaction
+    if !(0..=2).contains(&version) {
+        return Err(format!(
+            "EVR cannot open settings with database version {version}."
+        ));
+    }
+
+    if version == 0 {
+        transaction
             .execute_batch(
                 "CREATE TABLE connection_settings (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
                     model TEXT NOT NULL
-                );
-                PRAGMA user_version = 1;",
+                );",
             )
-            .map_err(database_error)?,
-        1 => {}
-        _ => {
-            return Err(format!(
-                "EVR cannot open connection settings with database version {version}."
-            ));
-        }
+            .map_err(database_error)?;
+    }
+
+    if version < 2 {
+        transaction
+            .execute_batch(
+                "CREATE TABLE obsidian_vault (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    path TEXT NOT NULL
+                );
+                PRAGMA user_version = 2;",
+            )
+            .map_err(database_error)?;
     }
 
     transaction.commit().map_err(database_error)
 }
 
-fn open_database(app: &AppHandle) -> Result<Connection, String> {
+pub(crate) fn open_database(app: &AppHandle) -> Result<Connection, String> {
     let directory = app
         .path()
         .app_local_data_dir()
@@ -141,6 +152,36 @@ pub async fn save_connection_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrades_version_one_without_changing_saved_connection_settings() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE connection_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
+                    model TEXT NOT NULL
+                );
+                INSERT INTO connection_settings VALUES (1, 5986, 'local/existing-model');
+                PRAGMA user_version = 1;",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let saved = read_settings(&connection).unwrap();
+        assert_eq!(saved.port, 5986);
+        assert_eq!(saved.model, "local/existing-model");
+        let version: i32 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 2);
+        let vault_count: i64 = connection
+            .query_row("SELECT COUNT(*) FROM obsidian_vault", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(vault_count, 0);
+    }
 
     #[test]
     fn uses_defaults_and_preserves_saved_values_when_migration_runs_again() {

@@ -13,9 +13,15 @@ npm.cmd run tauri dev
 
 ## Local chat
 
-Start LM Studio’s local server and load your model. Open **LM Studio settings** in EVR to change the port or model ID. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
+Start LM Studio’s local server and load your model. Open **Settings** in EVR to change the port or model ID under **LM Studio**. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
 
-EVR saves the port and model ID in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.sqlite3`. If LM Studio requires an API token, set `EVR_LM_STUDIO_TOKEN` in the environment before starting EVR. The database stores the port and model ID only.
+EVR saves its connection settings in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.sqlite3`. If LM Studio requires an API token, set `EVR_LM_STUDIO_TOKEN` in the environment before starting EVR.
+
+## Obsidian vault
+
+Open **Settings** and use **Choose vault folder** under **Obsidian vault**. Select the root folder of your vault. EVR stores the selected path in its local settings database. **Disconnect vault** clears the saved path and leaves your vault files in place. This phase saves the selection for a later note-reading step.
+
+The database upgrades from schema 1 to schema 2 when EVR first opens it. For a downgrade test, use an isolated copy of the schema-1 backup with the older build. Keep the upgraded database for the current build.
 
 ## Project layout
 

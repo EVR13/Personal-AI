@@ -2,6 +2,8 @@ import { getVersion } from "@tauri-apps/api/app";
 
 import { setupChat } from "./chat";
 
+import { setupVaultSettings } from "./vault-settings";
+
 async function showAppVersion(): Promise<void> {
   const versionLabel =
     document.querySelector<HTMLParagraphElement>("#app-version");
@@ -21,4 +23,5 @@ async function showAppVersion(): Promise<void> {
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
   setupChat();
+  setupVaultSettings();
 });

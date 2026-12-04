@@ -292,6 +292,22 @@ dialog::backdrop {
   margin-block-start: 0.75rem;
 }
 
+.settings-section-title {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+}
+
+#vault-settings {
+  margin-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+
+#vault-path,
+#vault-status {
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 34rem) {
   .toolbar {
     grid-template-columns: minmax(0, 1fr) auto;

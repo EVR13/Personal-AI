@@ -1,6 +1,8 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 
+import { setupChat } from "./chat";
+
 async function showAppVersion(): Promise<void> {
   const versionLabel =
     document.querySelector<HTMLParagraphElement>("#app-version");
@@ -33,6 +35,7 @@ window.addEventListener("DOMContentLoaded", () => {
   greetInputEl = document.querySelector("#greet-input");
   greetMsgEl = document.querySelector("#greet-msg");
   void showAppVersion();
+  setupChat();
   document.querySelector("#greet-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     greet();

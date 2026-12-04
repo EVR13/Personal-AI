@@ -95,6 +95,47 @@ button {
   margin-right: 5px;
 }
 
+#local-chat {
+  width: min(36rem, calc(100% - 2rem));
+  margin: 0 auto 1.5rem;
+  text-align: left;
+}
+
+#chat-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#chat-message {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.65rem;
+  resize: vertical;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+#chat-send {
+  justify-self: start;
+}
+
+#chat-send:disabled {
+  cursor: wait;
+}
+
+#chat-form :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+#chat-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     color: #f6f6f6;

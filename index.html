@@ -13,6 +13,22 @@
       <h1>Welcome to EVR</h1>
       <p id="app-version" role="status">Loading version…</p>
 
+      <section id="local-chat" aria-labelledby="chat-title">
+        <h2 id="chat-title">Local chat</h2>
+        <form id="chat-form">
+          <label for="chat-message">Message to EVR</label>
+          <textarea
+            id="chat-message"
+            rows="4"
+            maxlength="2000"
+            required
+          ></textarea>
+          <button id="chat-send" type="submit">Send message</button>
+        </form>
+        <p id="chat-status" role="status"></p>
+        <p id="chat-reply" hidden></p>
+      </section>
+
       <div class="row">
         <a href="https://vite.dev" target="_blank">
           <img src="/src/assets/vite.svg" class="logo vite" alt="Vite logo" />

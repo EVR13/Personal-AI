@@ -118,8 +118,15 @@ button {
   font: inherit;
 }
 
-#chat-send {
-  justify-self: start;
+#chat-form .chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#chat-stop:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 #chat-send:disabled {

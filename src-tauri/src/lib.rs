@@ -1,4 +1,6 @@
 mod chat;
+mod chat_control;
+mod chat_stream;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -10,7 +12,12 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet, chat::send_chat])
+        .manage(chat_control::ActiveChat::default())
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            chat::send_chat,
+            chat::stop_chat
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -7,3 +7,5 @@
 - Set up the Windows desktop starter with Tauri, HTML, CSS, TypeScript, and Rust.
 - Displayed the packaged EVR version in the desktop app.
 - Added single-message chat with a local LM Studio model and preserved drafts when sending fails.
+- Streamed local chat replies as they arrive and kept partial text visible when a reply is interrupted.
+- Added Stop for active replies, preserving the original draft and any visible partial text.

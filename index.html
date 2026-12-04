@@ -23,7 +23,10 @@
             maxlength="2000"
             required
           ></textarea>
-          <button id="chat-send" type="submit">Send message</button>
+          <div class="chat-actions">
+            <button id="chat-send" type="submit">Send message</button>
+            <button id="chat-stop" type="button" disabled>Stop</button>
+          </div>
         </form>
         <p id="chat-status" role="status"></p>
         <p id="chat-reply" hidden></p>

@@ -1,11 +1,24 @@
 use std::time::Duration;
 
+use crate::chat_control::ActiveChat;
+
 const LM_STUDIO_URL: &str = "http://127.0.0.1:5985/v1/chat/completions";
 const MODEL: &str = "prism-ml/bonsai-27b";
 const MAX_MESSAGE_LENGTH: usize = 2_000;
 
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChatEvent {
+    Started { id: u32 },
+    Text { text: String },
+}
+
 #[tauri::command]
-pub async fn send_chat(message: String) -> Result<String, String> {
+pub async fn send_chat(
+    message: String,
+    on_event: tauri::ipc::Channel<ChatEvent>,
+    active_chat: tauri::State<'_, ActiveChat>,
+) -> Result<Option<String>, String> {
     let message = message.trim();
     if message.is_empty() {
         return Err("Enter a message first.".to_owned());
@@ -14,6 +27,32 @@ pub async fn send_chat(message: String) -> Result<String, String> {
         return Err("Keep your message under 2,000 characters.".to_owned());
     }
 
+    let (running, cancelled) = active_chat.begin()?;
+    on_event
+        .send(ChatEvent::Started { id: running.id })
+        .map_err(|_| "EVR could not start displaying the reply.".to_owned())?;
+
+    tokio::select! {
+        biased;
+        result = cancelled => result
+            .map(|()| None)
+            .map_err(|_| "EVR lost track of the active reply.".to_owned()),
+        result = stream_chat(message, &on_event) => result.map(Some),
+    }
+}
+
+#[tauri::command]
+pub fn stop_chat(
+    request_id: u32,
+    active_chat: tauri::State<'_, ActiveChat>,
+) -> Result<bool, String> {
+    active_chat.stop(request_id)
+}
+
+async fn stream_chat(
+    message: &str,
+    on_event: &tauri::ipc::Channel<ChatEvent>,
+) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -26,7 +65,7 @@ pub async fn send_chat(message: String) -> Result<String, String> {
     let mut request = client.post(LM_STUDIO_URL).json(&serde_json::json!({
         "model": MODEL,
         "messages": [{ "role": "user", "content": message }],
-        "stream": false,
+        "stream": true,
         "max_tokens": 2048
     }));
 
@@ -60,23 +99,12 @@ pub async fn send_chat(message: String) -> Result<String, String> {
         ));
     }
 
-    let completion: serde_json::Value = response.json().await.map_err(|error| {
-        if error.is_timeout() {
-            "LM Studio took too long to finish the reply.".to_owned()
-        } else {
-            "LM Studio returned a reply EVR could not read.".to_owned()
-        }
-    })?;
-    let choice = &completion["choices"][0];
-
-    if choice["finish_reason"].as_str() == Some("length") {
-        return Err("The model hit its output limit. Try a shorter request.".to_owned());
-    }
-
-    choice["message"]["content"]
-        .as_str()
-        .map(str::trim)
-        .filter(|reply| !reply.is_empty())
-        .map(str::to_owned)
-        .ok_or_else(|| "LM Studio returned an empty reply. Try a short text question.".to_owned())
+    crate::chat_stream::read_reply(response, |text| {
+        on_event
+            .send(ChatEvent::Text {
+                text: text.to_owned(),
+            })
+            .map_err(|_| "EVR could not display the next part of the reply.".to_owned())
+    })
+    .await
 }

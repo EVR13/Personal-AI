@@ -1,6 +1,7 @@
 mod chat;
 mod chat_control;
 mod chat_stream;
+mod connection_settings;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -16,7 +17,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             chat::send_chat,
-            chat::stop_chat
+            chat::stop_chat,
+            connection_settings::load_connection_settings,
+            connection_settings::save_connection_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

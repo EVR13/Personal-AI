@@ -15,6 +15,37 @@
 
       <section id="local-chat" aria-labelledby="chat-title">
         <h2 id="chat-title">Local chat</h2>
+        <details id="connection-settings">
+          <summary id="connection-settings-label">LM Studio settings</summary>
+          <form id="connection-form">
+            <fieldset
+              id="connection-fields"
+              aria-labelledby="connection-settings-label"
+              disabled
+            >
+              <label for="connection-port">Port</label>
+              <input
+                id="connection-port"
+                type="number"
+                min="1"
+                max="65535"
+                step="1"
+                required
+              />
+              <label for="connection-model">Model ID</label>
+              <input
+                id="connection-model"
+                type="text"
+                maxlength="200"
+                spellcheck="false"
+                autocomplete="off"
+                required
+              />
+              <button type="submit">Save settings</button>
+            </fieldset>
+          </form>
+        </details>
+        <p id="connection-status" role="status">Loading LM Studio settings…</p>
         <form id="chat-form">
           <label for="chat-message">Message to EVR</label>
           <textarea

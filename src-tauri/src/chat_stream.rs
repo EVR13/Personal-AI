@@ -1,11 +1,24 @@
 const MAX_EVENT_BYTES: usize = 64 * 1024;
 
+#[derive(Debug, serde::Serialize)]
+struct TokenUsage {
+    prompt_tokens: u64,
+    completion_tokens: u64,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ChatReply {
+    content: String,
+    usage: Option<TokenUsage>,
+}
+
 #[derive(Default)]
 struct ReplyStream {
     line: Vec<u8>,
     data: String,
     reply: String,
     reached_limit: bool,
+    usage: Option<TokenUsage>,
 }
 
 impl ReplyStream {
@@ -66,6 +79,16 @@ impl ReplyStream {
             return Err("LM Studio reported a chat error. Check its Developer tab.".to_owned());
         }
 
+        if let (Some(prompt_tokens), Some(completion_tokens)) = (
+            event["usage"]["prompt_tokens"].as_u64(),
+            event["usage"]["completion_tokens"].as_u64(),
+        ) {
+            self.usage = Some(TokenUsage {
+                prompt_tokens,
+                completion_tokens,
+            });
+        }
+
         let choice = &event["choices"][0];
         self.reached_limit |= choice["finish_reason"].as_str() == Some("length");
 
@@ -80,7 +103,7 @@ impl ReplyStream {
         Ok(false)
     }
 
-    fn finish(self) -> Result<String, String> {
+    fn finish(self) -> Result<ChatReply, String> {
         if self.reached_limit {
             return Err("The model hit its output limit.".to_owned());
         }
@@ -88,14 +111,17 @@ impl ReplyStream {
             return Err("LM Studio returned an empty reply. Try a short text question.".to_owned());
         }
 
-        Ok(self.reply)
+        Ok(ChatReply {
+            content: self.reply,
+            usage: self.usage,
+        })
     }
 }
 
 pub async fn read_reply(
     mut response: reqwest::Response,
     mut on_text: impl FnMut(&str) -> Result<(), String>,
-) -> Result<String, String> {
+) -> Result<ChatReply, String> {
     let mut stream = ReplyStream::default();
 
     while let Some(chunk) = response.chunk().await.map_err(|error| {
@@ -121,6 +147,7 @@ mod tests {
     fn streams_visible_text_across_split_utf8_and_event_boundaries() {
         let wire = concat!(
             "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hidden\"}}]}\r\n\r\n",
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":21,\"completion_tokens\":3}}\n\n",
             "data: {\"choices\":[{\"delta\":{\"content\":\"Kumusta 🌏\"}}]}\r\n\r\n",
             "data: {\"choices\":[{\"delta\":{\"content\":\"!\"},\"finish_reason\":\"stop\"}]}\n\n",
             "data: [DONE]\n\n",
@@ -144,7 +171,25 @@ mod tests {
 
         assert!(done);
         assert_eq!(displayed, "Kumusta 🌏!");
-        assert_eq!(stream.finish().unwrap(), displayed);
+        let reply = stream.finish().unwrap();
+        assert_eq!(reply.content, displayed);
+        let usage = reply.usage.unwrap();
+        assert_eq!(usage.prompt_tokens, 21);
+        assert_eq!(usage.completion_tokens, 3);
+    }
+
+    #[test]
+    fn completes_a_reply_when_usage_is_unavailable() {
+        let mut stream = ReplyStream::default();
+        let wire = concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}],\"usage\":null}\n\n",
+            "data: [DONE]\n\n",
+        );
+
+        assert!(stream.push(wire.as_bytes(), |_| Ok(())).unwrap());
+        let reply = stream.finish().unwrap();
+        assert_eq!(reply.content, "Hello");
+        assert!(reply.usage.is_none());
     }
 
     #[test]

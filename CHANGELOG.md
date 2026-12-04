@@ -9,3 +9,5 @@
 - Added single-message chat with a local LM Studio model and preserved drafts when sending fails.
 - Streamed local chat replies as they arrive and kept partial text visible when a reply is interrupted.
 - Added Stop for active replies, preserving the original draft and any visible partial text.
+- Displayed LM Studio's input and output token counts for completed replies when reported.
+- Added editable LM Studio port and model settings that persist across app restarts.

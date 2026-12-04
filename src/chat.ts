@@ -1,8 +1,14 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { setupConnectionSettings } from "./connection-settings";
 
 type ChatEvent =
   | { kind: "started"; id: number }
   | { kind: "text"; text: string };
+
+type ChatReply = {
+  content: string;
+  usage: { prompt_tokens: number; completion_tokens: number } | null;
+};
 
 export function setupChat(): void {
   const form = document.querySelector<HTMLFormElement>("#chat-form");
@@ -25,6 +31,8 @@ export function setupChat(): void {
   ) {
     throw new Error("The local chat form is missing a required element.");
   }
+
+  const connectionFields = setupConnectionSettings(sendButton);
 
   let activeRequestId: number | null = null;
   let stopping = false;
@@ -70,6 +78,8 @@ export function setupChat(): void {
     }
 
     sendButton.disabled = true;
+    connectionFields.disabled = true;
+
     messageInput.readOnly = true;
     reply.textContent = "";
     reply.hidden = true;
@@ -98,7 +108,7 @@ export function setupChat(): void {
         }
       });
 
-      const completedReply = await invoke<string | null>("send_chat", {
+      const completedReply = await invoke<ChatReply | null>("send_chat", {
         message,
         onEvent,
       });
@@ -110,10 +120,13 @@ export function setupChat(): void {
         return;
       }
 
-      reply.textContent = completedReply;
+      reply.textContent = completedReply.content;
       reply.hidden = false;
       messageInput.value = "";
-      status.textContent = "Reply received.";
+      const usage = completedReply.usage;
+      status.textContent = usage
+        ? `Reply received. ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`
+        : "Reply received. Token counts unavailable.";
     } catch (error: unknown) {
       const message =
         typeof error === "string" ? error : "Could not get a reply. Try again.";
@@ -126,6 +139,8 @@ export function setupChat(): void {
       stopping = false;
       stopButton.disabled = true;
       sendButton.disabled = false;
+      connectionFields.disabled = false;
+
       messageInput.readOnly = false;
       if (document.activeElement === document.body) {
         messageInput.focus();

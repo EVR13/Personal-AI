@@ -2,8 +2,10 @@ use std::time::Duration;
 
 use crate::chat_control::ActiveChat;
 
-const LM_STUDIO_URL: &str = "http://127.0.0.1:5985/v1/chat/completions";
-const MODEL: &str = "prism-ml/bonsai-27b";
+use crate::chat_stream::ChatReply;
+
+use crate::connection_settings::load_connection_settings;
+
 const MAX_MESSAGE_LENGTH: usize = 2_000;
 
 #[derive(serde::Serialize)]
@@ -15,10 +17,11 @@ pub enum ChatEvent {
 
 #[tauri::command]
 pub async fn send_chat(
+    app: tauri::AppHandle,
     message: String,
     on_event: tauri::ipc::Channel<ChatEvent>,
     active_chat: tauri::State<'_, ActiveChat>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<ChatReply>, String> {
     let message = message.trim();
     if message.is_empty() {
         return Err("Enter a message first.".to_owned());
@@ -37,7 +40,7 @@ pub async fn send_chat(
         result = cancelled => result
             .map(|()| None)
             .map_err(|_| "EVR lost track of the active reply.".to_owned()),
-        result = stream_chat(message, &on_event) => result.map(Some),
+        result = stream_chat(app, message, &on_event) => result.map(Some),
     }
 }
 
@@ -50,9 +53,15 @@ pub fn stop_chat(
 }
 
 async fn stream_chat(
+    app: tauri::AppHandle,
     message: &str,
     on_event: &tauri::ipc::Channel<ChatEvent>,
-) -> Result<String, String> {
+) -> Result<ChatReply, String> {
+    let settings = load_connection_settings(app).await?;
+    let port = settings.port;
+    let model = settings.model;
+    let url = format!("http://127.0.0.1:{port}/v1/chat/completions");
+
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -62,10 +71,11 @@ async fn stream_chat(
         .build()
         .map_err(|_| "Could not prepare the LM Studio connection.".to_owned())?;
 
-    let mut request = client.post(LM_STUDIO_URL).json(&serde_json::json!({
-        "model": MODEL,
+    let mut request = client.post(url).json(&serde_json::json!({
+        "model": &model,
         "messages": [{ "role": "user", "content": message }],
         "stream": true,
+        "stream_options": { "include_usage": true },
         "max_tokens": 2048
     }));
 
@@ -80,7 +90,7 @@ async fn stream_chat(
         if error.is_timeout() {
             "LM Studio took too long to reply. Try a shorter message.".to_owned()
         } else if error.is_connect() {
-            "Could not connect to LM Studio on port 5985. Start the server and retry.".to_owned()
+            format!("Could not connect to LM Studio on port {port}. Check the server and retry.")
         } else {
             "Could not send the message to LM Studio.".to_owned()
         }
@@ -95,7 +105,7 @@ async fn stream_chat(
     }
     if !status.is_success() {
         return Err(format!(
-            "LM Studio returned HTTP {status}. Check that {MODEL} is loaded."
+            "LM Studio returned HTTP {status}. Check that {model} is loaded."
         ));
     }
 

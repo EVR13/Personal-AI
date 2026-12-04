@@ -133,9 +133,37 @@ button {
   cursor: wait;
 }
 
-#chat-form :focus-visible {
+#chat-form :focus-visible,
+#connection-settings :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+#connection-settings summary {
+  cursor: pointer;
+}
+
+#connection-fields {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+#connection-fields input {
+  min-inline-size: 0;
+  border-color: currentColor;
+}
+
+#connection-fields button {
+  justify-self: start;
+}
+
+#connection-status {
+  margin: 0.5rem 0 1rem;
+  overflow-wrap: anywhere;
 }
 
 #chat-reply {

@@ -1,0 +1,188 @@
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+
+#[derive(Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct ConnectionSettings {
+    pub port: u16,
+    pub model: String,
+}
+
+impl Default for ConnectionSettings {
+    fn default() -> Self {
+        Self {
+            port: 5985,
+            model: "prism-ml/bonsai-27b".to_owned(),
+        }
+    }
+}
+
+impl ConnectionSettings {
+    fn validate(mut self) -> Result<Self, String> {
+        if self.port == 0 {
+            return Err("Enter a port between 1 and 65535.".to_owned());
+        }
+
+        let model = self.model.trim();
+        if model.is_empty() || model.encode_utf16().count() > 200 {
+            return Err("Enter a model ID between 1 and 200 characters.".to_owned());
+        }
+        if model.chars().any(char::is_control) {
+            return Err("The model ID must be on one line without control characters.".to_owned());
+        }
+
+        self.model = model.to_owned();
+        Ok(self)
+    }
+}
+
+fn database_error(error: rusqlite::Error) -> String {
+    format!("Could not access EVR connection settings. {error}")
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), String> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(database_error)?;
+    let version: i32 = transaction
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(database_error)?;
+
+    match version {
+        0 => transaction
+            .execute_batch(
+                "CREATE TABLE connection_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
+                    model TEXT NOT NULL
+                );
+                PRAGMA user_version = 1;",
+            )
+            .map_err(database_error)?,
+        1 => {}
+        _ => {
+            return Err(format!(
+                "EVR cannot open connection settings with database version {version}."
+            ));
+        }
+    }
+
+    transaction.commit().map_err(database_error)
+}
+
+fn open_database(app: &AppHandle) -> Result<Connection, String> {
+    let directory = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| format!("Could not locate EVR app data. {error}"))?;
+    std::fs::create_dir_all(&directory)
+        .map_err(|error| format!("Could not create the EVR app data folder. {error}"))?;
+
+    let mut connection =
+        Connection::open(directory.join("evr-settings.sqlite3")).map_err(database_error)?;
+    migrate(&mut connection)?;
+    Ok(connection)
+}
+
+fn read_settings(connection: &Connection) -> Result<ConnectionSettings, String> {
+    let saved = connection
+        .query_row(
+            "SELECT port, model FROM connection_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(ConnectionSettings {
+                    port: row.get(0)?,
+                    model: row.get(1)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(database_error)?;
+
+    saved.unwrap_or_default().validate()
+}
+
+fn write_settings(
+    connection: &Connection,
+    settings: ConnectionSettings,
+) -> Result<ConnectionSettings, String> {
+    let settings = settings.validate()?;
+    connection
+        .execute(
+            "INSERT INTO connection_settings (id, port, model)
+             VALUES (1, ?1, ?2)
+             ON CONFLICT (id) DO UPDATE SET
+                port = excluded.port,
+                model = excluded.model",
+            params![settings.port, &settings.model],
+        )
+        .map_err(database_error)?;
+
+    Ok(settings)
+}
+
+#[tauri::command]
+pub async fn load_connection_settings(app: AppHandle) -> Result<ConnectionSettings, String> {
+    tauri::async_runtime::spawn_blocking(move || read_settings(&open_database(&app)?))
+        .await
+        .map_err(|_| "Could not finish loading LM Studio settings.".to_owned())?
+}
+
+#[tauri::command]
+pub async fn save_connection_settings(
+    app: AppHandle,
+    settings: ConnectionSettings,
+) -> Result<ConnectionSettings, String> {
+    tauri::async_runtime::spawn_blocking(move || write_settings(&open_database(&app)?, settings))
+        .await
+        .map_err(|_| "Could not finish saving LM Studio settings.".to_owned())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uses_defaults_and_preserves_saved_values_when_migration_runs_again() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        migrate(&mut connection).unwrap();
+        let defaults = read_settings(&connection).unwrap();
+        assert_eq!(defaults.port, 5985);
+        assert_eq!(defaults.model, "prism-ml/bonsai-27b");
+
+        let saved = write_settings(
+            &connection,
+            ConnectionSettings {
+                port: 5986,
+                model: "  local/test-model  ".to_owned(),
+            },
+        )
+        .unwrap();
+
+        migrate(&mut connection).unwrap();
+        assert_eq!(saved.model, "local/test-model");
+        assert_eq!(read_settings(&connection).unwrap(), saved);
+    }
+
+    #[test]
+    fn rejects_invalid_settings_without_overwriting_the_saved_values() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        migrate(&mut connection).unwrap();
+        let saved = write_settings(&connection, ConnectionSettings::default()).unwrap();
+
+        for settings in [
+            ConnectionSettings {
+                port: 0,
+                model: "local/test-model".to_owned(),
+            },
+            ConnectionSettings {
+                port: 5986,
+                model: "   ".to_owned(),
+            },
+        ] {
+            assert!(write_settings(&connection, settings).is_err());
+        }
+
+        assert_eq!(read_settings(&connection).unwrap(), saved);
+    }
+}

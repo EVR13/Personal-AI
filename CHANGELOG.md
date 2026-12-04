@@ -15,3 +15,4 @@
 ### Changed
 
 - Replaced the starter screen with a scrollable chat exchange, a persistent composer, and a dedicated LM Studio settings dialog.
+- Centered the EVR window at startup.

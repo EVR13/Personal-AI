@@ -140,6 +140,36 @@
         </div>
         <p id="vault-status" role="status"></p>
       </section>
+
+      <form id="memory-form" aria-labelledby="memory-title">
+        <h3 id="memory-title" class="settings-section-title">
+          Remember a fact
+        </h3>
+        <p id="memory-hint">Save a new Markdown note in the selected vault.</p>
+        <fieldset id="memory-fields" aria-describedby="memory-hint" disabled>
+          <label for="memory-name">Short name</label>
+          <input
+            id="memory-name"
+            type="text"
+            maxlength="48"
+            pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+            placeholder="project-name"
+            title="Use letters, numbers, and single hyphens between words."
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <label for="memory-fact">Fact to remember</label>
+          <textarea
+            id="memory-fact"
+            rows="3"
+            maxlength="600"
+            required
+          ></textarea>
+          <button class="primary" type="submit">Remember</button>
+        </fieldset>
+        <p id="memory-status" role="status"></p>
+      </form>
     </dialog>
   </body>
 </html>

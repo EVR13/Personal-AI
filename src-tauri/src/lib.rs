@@ -2,6 +2,7 @@ mod chat;
 mod chat_control;
 mod chat_stream;
 mod connection_settings;
+mod memory;
 mod obsidian_vault;
 mod vault_note;
 
@@ -25,7 +26,8 @@ pub fn run() {
             connection_settings::save_connection_settings,
             obsidian_vault::load_obsidian_vault,
             obsidian_vault::choose_obsidian_vault,
-            obsidian_vault::disconnect_obsidian_vault
+            obsidian_vault::disconnect_obsidian_vault,
+            memory::remember_fact
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

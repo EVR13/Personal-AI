@@ -23,6 +23,8 @@ EVR saves its connection settings in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.
 
 Open **Settings** and use **Choose vault folder** under **Obsidian vault**. Select the root folder of your vault. EVR stores the selected path in its local settings database. **Disconnect vault** clears the saved path and leaves your vault files in place. To reference a note, enter its vault-relative Markdown path in the composer. EVR includes up to 4 KiB of text from the beginning of that note and shows its path on the completed reply.
 
+Use **Remember a fact** in **Settings** to save a new Markdown note in the vault’s `EVR Memory` folder. For example, the short name `project-name` saves `EVR Memory/evr-project-name.md`. Existing files are preserved when a name is already in use. Enter the saved path in the chat composer to recall the fact.
+
 The database upgrades from schema 1 to schema 2 when EVR first opens it. For a downgrade test, use an isolated copy of the schema-1 backup with the older build. Keep the upgraded database for the current build.
 
 ## Project layout

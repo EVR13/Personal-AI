@@ -6,14 +6,33 @@ export function setupVaultSettings(): void {
   );
   const closeButton =
     document.querySelector<HTMLButtonElement>("#connection-close");
-
   const choose = document.querySelector<HTMLButtonElement>("#vault-choose");
   const disconnect =
     document.querySelector<HTMLButtonElement>("#vault-disconnect");
   const path = document.querySelector<HTMLParagraphElement>("#vault-path");
   const status = document.querySelector<HTMLParagraphElement>("#vault-status");
+  const memoryForm = document.querySelector<HTMLFormElement>("#memory-form");
+  const memoryFields =
+    document.querySelector<HTMLFieldSetElement>("#memory-fields");
+  const memoryName = document.querySelector<HTMLInputElement>("#memory-name");
+  const memoryFact =
+    document.querySelector<HTMLTextAreaElement>("#memory-fact");
+  const memoryStatus =
+    document.querySelector<HTMLParagraphElement>("#memory-status");
 
-  if (!dialog || !closeButton || !choose || !disconnect || !path || !status) {
+  if (
+    !dialog ||
+    !closeButton ||
+    !choose ||
+    !disconnect ||
+    !path ||
+    !status ||
+    !memoryForm ||
+    !memoryFields ||
+    !memoryName ||
+    !memoryFact ||
+    !memoryStatus
+  ) {
     throw new Error(
       "The Obsidian vault settings are missing a required element.",
     );
@@ -33,37 +52,45 @@ export function setupVaultSettings(): void {
     choose.textContent = selection
       ? "Change vault folder"
       : "Choose vault folder";
+    memoryStatus.textContent = selection
+      ? ""
+      : "Choose a vault to remember a fact.";
   };
 
   const runVaultAction = async (
     pending: string,
     action: () => Promise<void>,
+    feedback = status,
   ): Promise<void> => {
-    const changingVault = dialog.open;
-    if (changingVault) {
+    const lockDialog = dialog.open;
+    if (lockDialog) {
       closeButton.disabled = true;
     }
 
     choose.disabled = true;
     disconnect.disabled = true;
-    status.textContent = pending;
+    memoryFields.disabled = true;
+    feedback.textContent = pending;
 
     try {
       await action();
     } catch (error: unknown) {
-      status.textContent =
+      feedback.textContent =
         typeof error === "string"
           ? error
-          : "Could not update the Obsidian vault.";
+          : "Could not complete the vault action.";
     } finally {
-      if (changingVault) {
+      if (lockDialog) {
         closeButton.disabled = false;
       }
 
       choose.disabled = false;
       disconnect.disabled = selectedPath === null;
+      memoryFields.disabled = selectedPath === null;
+
       if (dialog.open && document.activeElement === document.body) {
-        choose.focus();
+        const focusTarget = feedback === memoryStatus ? memoryName : choose;
+        focusTarget.focus();
       }
     }
   };
@@ -87,6 +114,26 @@ export function setupVaultSettings(): void {
       showSelection(null);
       status.textContent = "Vault disconnected.";
     });
+  });
+
+  memoryForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (memoryFields.disabled) {
+      return;
+    }
+
+    void runVaultAction(
+      "Saving the memory note…",
+      async () => {
+        const note = await invoke<string>("remember_fact", {
+          name: memoryName.value,
+          fact: memoryFact.value,
+        });
+        memoryForm.reset();
+        memoryStatus.textContent = `Saved ${note}`;
+      },
+      memoryStatus,
+    );
   });
 
   void runVaultAction("Loading vault selection…", async () => {

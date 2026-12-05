@@ -13,6 +13,7 @@
 - Added editable LM Studio port and model settings that persist across app restarts.
 - Added Obsidian vault selection, restart persistence, and a disconnect action in Settings.
 - Added optional read-only Obsidian excerpts with a source path on completed replies.
+- Added an explicit Remember action that saves one fact as a new Markdown note in the selected vault.
 
 ### Changed
 

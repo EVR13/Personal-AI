@@ -284,7 +284,8 @@ dialog::backdrop {
   font-size: 1.125rem;
 }
 
-#connection-fields {
+#connection-fields,
+#memory-fields {
   display: grid;
   gap: 0.5rem;
   min-inline-size: 0;
@@ -293,7 +294,8 @@ dialog::backdrop {
   border: 0;
 }
 
-#connection-fields button {
+#connection-fields button,
+#memory-fields button {
   justify-self: start;
   margin-block-start: 0.5rem;
 }
@@ -308,13 +310,16 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
-#vault-settings {
+#vault-settings,
+#memory-form {
   margin-block-start: 0.75rem;
   border-block-start: 1px solid var(--line);
 }
 
 #vault-path,
-#vault-status {
+#vault-status,
+#memory-hint,
+#memory-status {
   margin: 0.5rem 0;
   overflow-wrap: anywhere;
 }

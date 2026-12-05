@@ -8,6 +8,7 @@ use tauri::AppHandle;
 use tempfile::{Builder, NamedTempFile};
 
 use crate::connection_settings::{database_error, open_database};
+use crate::memory_recall::{MemoryQuery, MemoryReference};
 use crate::obsidian_vault::{load_obsidian_vault, selected_vault_path};
 use crate::vault_note::{MAX_NOTE_BYTES, read_note_text};
 
@@ -348,6 +349,46 @@ pub async fn list_memories(app: AppHandle) -> Result<Option<MemoryCatalog>, Stri
         .map(Some)
 }
 
+pub(crate) async fn recall_memories(
+    app: AppHandle,
+    message: &str,
+) -> Result<Vec<MemoryReference>, String> {
+    let Some(query) = MemoryQuery::from_message(message) else {
+        return Ok(Vec::new());
+    };
+    let Some(vault) = load_obsidian_vault(app.clone()).await? else {
+        return Ok(Vec::new());
+    };
+
+    let scan_vault = vault.clone();
+    let recalled = tauri::async_runtime::spawn_blocking(move || {
+        relevant_memories(Path::new(&scan_vault), &query)
+    })
+    .await
+    .map_err(|_| "Could not finish searching saved memories.".to_owned())??;
+
+    if !recalled.is_empty() && load_obsidian_vault(app).await?.as_deref() != Some(vault.as_str()) {
+        return Ok(Vec::new());
+    }
+
+    Ok(recalled)
+}
+
+fn relevant_memories(vault: &Path, query: &MemoryQuery) -> Result<Vec<MemoryReference>, String> {
+    let catalog = list_saved_memories(vault)?;
+    let candidates = catalog
+        .notes
+        .into_iter()
+        .filter(|note| !note.truncated && validate_fact(&note.fact).is_ok())
+        .map(|note| MemoryReference {
+            name: note.name,
+            path: note.path,
+            fact: note.fact,
+        });
+
+    Ok(query.select(candidates))
+}
+
 fn list_saved_memories(vault: &Path) -> Result<MemoryCatalog, String> {
     let mut catalog = MemoryCatalog::default();
     let Some(folder) = open_memory_folder(vault, false)? else {
@@ -426,6 +467,50 @@ fn is_redirected(metadata: &fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automatic_recall_reads_corrections_and_skips_forgotten_memories() {
+        let vault = tempfile::tempdir().unwrap();
+        save_memory(
+            vault.path(),
+            "test-project",
+            "The test project is called Copper Finch.",
+        )
+        .unwrap();
+        save_memory(
+            vault.path(),
+            "spare-project",
+            "The test project used to be called Blue Heron.",
+        )
+        .unwrap();
+
+        let catalog = list_saved_memories(vault.path()).unwrap();
+        let version = |name: &str| {
+            catalog
+                .notes
+                .iter()
+                .find(|note| note.name == name)
+                .unwrap()
+                .version
+                .unwrap()
+        };
+
+        correct_saved_memory(
+            vault.path(),
+            "test-project",
+            &version("test-project"),
+            "The test project is called Silver Pine.",
+        )
+        .unwrap();
+        archive_saved_memory(vault.path(), "spare-project", &version("spare-project")).unwrap();
+
+        let query = MemoryQuery::from_message("What is the name of my test project?").unwrap();
+        let recalled = relevant_memories(vault.path(), &query).unwrap();
+
+        assert_eq!(recalled.len(), 1);
+        assert_eq!(recalled[0].path, "EVR Memory/evr-test-project.md");
+        assert_eq!(recalled[0].fact, "The test project is called Silver Pine.");
+    }
 
     #[test]
     fn a_reviewed_save_refuses_a_different_vault() {

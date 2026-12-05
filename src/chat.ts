@@ -10,6 +10,7 @@ type ChatReply = {
   content: string;
   usage: { prompt_tokens: number; completion_tokens: number } | null;
   source: { path: string; truncated: boolean } | null;
+  memory_sources: string[];
   memory_suggestion: MemorySuggestion | null;
 };
 
@@ -219,10 +220,16 @@ export function setupChat(
 
       reply.textContent = completedReply.content;
       const note = completedReply.source;
-      source.textContent = note
-        ? `Obsidian note included · ${note.path}${note.truncated ? " (excerpt shortened)" : ""}`
-        : "";
-      source.hidden = note === null;
+      if (note) {
+        source.textContent = `Obsidian note included · ${note.path}${note.truncated ? " (excerpt shortened)" : ""}`;
+      } else {
+        const paths = completedReply.memory_sources;
+        source.textContent =
+          paths.length > 0
+            ? `Saved memories included · ${paths.join(" · ")}`
+            : "";
+      }
+      source.hidden = !source.textContent;
       answer.hidden = false;
       messageInput.value = "";
       noteInput.value = "";

@@ -16,6 +16,7 @@
 - Added an explicit Remember action that saves one fact as a new Markdown note in the selected vault.
 - Added Correct and Forget for selected memories, with stale-edit checks and recoverable archives.
 - Added optional memory suggestions from regular chats with editable review and explicit saving.
+- Added automatic recall of relevant approved memories with source paths on completed replies.
 
 ### Changed
 

@@ -8,12 +8,16 @@ type ChatEvent =
 type ChatReply = {
   content: string;
   usage: { prompt_tokens: number; completion_tokens: number } | null;
+  source: { path: string; truncated: boolean } | null;
 };
 
 export function setupChat(): void {
   const form = document.querySelector<HTMLFormElement>("#chat-form");
   const messageInput =
     document.querySelector<HTMLTextAreaElement>("#chat-message");
+
+  const noteInput = document.querySelector<HTMLInputElement>("#chat-note");
+
   const sendButton = document.querySelector<HTMLButtonElement>("#chat-send");
 
   const stopButton = document.querySelector<HTMLButtonElement>("#chat-stop");
@@ -26,9 +30,12 @@ export function setupChat(): void {
   const answer = document.querySelector<HTMLElement>("#chat-answer");
   const reply = document.querySelector<HTMLParagraphElement>("#chat-reply");
 
+  const source = document.querySelector<HTMLParagraphElement>("#chat-source");
+
   if (
     !form ||
     !messageInput ||
+    !noteInput ||
     !sendButton ||
     !stopButton ||
     !status ||
@@ -37,7 +44,8 @@ export function setupChat(): void {
     !turn ||
     !prompt ||
     !answer ||
-    !reply
+    !reply ||
+    !source
   ) {
     throw new Error("The local chat form is missing a required element.");
   }
@@ -74,6 +82,32 @@ export function setupChat(): void {
     }
   });
 
+  messageInput.addEventListener("keydown", (event) => {
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.isComposing ||
+      event.keyCode === 229
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    if (!event.repeat && !sendButton.disabled) {
+      form.requestSubmit(sendButton);
+    }
+  });
+
+  noteInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      messageInput.focus();
+    }
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (sendButton.disabled) {
@@ -87,17 +121,23 @@ export function setupChat(): void {
       return;
     }
 
+    const notePath = noteInput.value.trim() || null;
     sendButton.disabled = true;
     setConnectionBusy(true);
 
     messageInput.readOnly = true;
+    noteInput.readOnly = true;
     empty.hidden = true;
     prompt.textContent = message;
     turn.hidden = false;
     reply.textContent = "";
     answer.hidden = true;
+    source.hidden = true;
+    source.textContent = "";
     transcript.scrollTop = 0;
-    status.textContent = "Waiting for LM Studio…";
+    status.textContent = notePath
+      ? "Preparing a reply with the Obsidian note…"
+      : "Waiting for LM Studio…";
 
     let acceptingChunks = true;
 
@@ -124,6 +164,7 @@ export function setupChat(): void {
 
       const completedReply = await invoke<ChatReply | null>("send_chat", {
         message,
+        notePath,
         onEvent,
       });
 
@@ -135,8 +176,14 @@ export function setupChat(): void {
       }
 
       reply.textContent = completedReply.content;
+      const note = completedReply.source;
+      source.textContent = note
+        ? `Obsidian note included · ${note.path}${note.truncated ? " (excerpt shortened)" : ""}`
+        : "";
+      source.hidden = note === null;
       answer.hidden = false;
       messageInput.value = "";
+      noteInput.value = "";
       const usage = completedReply.usage;
       status.textContent = usage
         ? `Reply received. ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`
@@ -156,6 +203,7 @@ export function setupChat(): void {
       setConnectionBusy(false);
 
       messageInput.readOnly = false;
+      noteInput.readOnly = false;
       if (document.activeElement === document.body) {
         messageInput.focus();
       }

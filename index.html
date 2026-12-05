@@ -47,6 +47,7 @@
               hidden
             >
               <h2 id="reply-label">EVR</h2>
+              <p id="chat-source" hidden></p>
               <p id="chat-reply"></p>
             </section>
           </article>
@@ -60,8 +61,21 @@
             id="chat-message"
             rows="2"
             maxlength="2000"
+            aria-describedby="chat-keys"
             required
           ></textarea>
+          <p id="chat-keys" class="composer-hint">
+            Enter to send · Shift+Enter for a new line
+          </p>
+          <label for="chat-note">Obsidian note path (optional)</label>
+          <input
+            id="chat-note"
+            type="text"
+            maxlength="500"
+            placeholder="Projects/EVR.md"
+            spellcheck="false"
+            autocomplete="off"
+          />
           <div class="composer-actions">
             <p id="chat-status" role="status"></p>
             <div class="button-group">

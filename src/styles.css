@@ -164,6 +164,17 @@ body {
   padding-block: 0.75rem;
 }
 
+.composer-hint,
+.turn #chat-source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.turn #chat-source {
+  margin-block-end: 0.5rem;
+}
+
 .composer-actions,
 .button-group,
 .dialog-heading {

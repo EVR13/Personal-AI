@@ -12,8 +12,10 @@
 - Displayed LM Studio's input and output token counts for completed replies when reported.
 - Added editable LM Studio port and model settings that persist across app restarts.
 - Added Obsidian vault selection, restart persistence, and a disconnect action in Settings.
+- Added optional read-only Obsidian excerpts with a source path on completed replies.
 
 ### Changed
 
 - Replaced the starter screen with a scrollable chat exchange, a persistent composer, and a dedicated LM Studio settings dialog.
 - Centered the EVR window at startup.
+- Changed the chat composer to send on Enter and add a line on Shift+Enter.

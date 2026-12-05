@@ -3,6 +3,7 @@ mod chat_control;
 mod chat_stream;
 mod connection_settings;
 mod obsidian_vault;
+mod vault_note;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]

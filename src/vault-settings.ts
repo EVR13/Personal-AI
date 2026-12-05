@@ -4,17 +4,26 @@ export function setupVaultSettings(): void {
   const dialog = document.querySelector<HTMLDialogElement>(
     "#connection-settings",
   );
+  const closeButton =
+    document.querySelector<HTMLButtonElement>("#connection-close");
+
   const choose = document.querySelector<HTMLButtonElement>("#vault-choose");
   const disconnect =
     document.querySelector<HTMLButtonElement>("#vault-disconnect");
   const path = document.querySelector<HTMLParagraphElement>("#vault-path");
   const status = document.querySelector<HTMLParagraphElement>("#vault-status");
 
-  if (!dialog || !choose || !disconnect || !path || !status) {
+  if (!dialog || !closeButton || !choose || !disconnect || !path || !status) {
     throw new Error(
       "The Obsidian vault settings are missing a required element.",
     );
   }
+
+  dialog.addEventListener("cancel", (event) => {
+    if (closeButton.disabled) {
+      event.preventDefault();
+    }
+  });
 
   let selectedPath: string | null = null;
 
@@ -30,6 +39,11 @@ export function setupVaultSettings(): void {
     pending: string,
     action: () => Promise<void>,
   ): Promise<void> => {
+    const changingVault = dialog.open;
+    if (changingVault) {
+      closeButton.disabled = true;
+    }
+
     choose.disabled = true;
     disconnect.disabled = true;
     status.textContent = pending;
@@ -42,6 +56,10 @@ export function setupVaultSettings(): void {
           ? error
           : "Could not update the Obsidian vault.";
     } finally {
+      if (changingVault) {
+        closeButton.disabled = false;
+      }
+
       choose.disabled = false;
       disconnect.disabled = selectedPath === null;
       if (dialog.open && document.activeElement === document.body) {

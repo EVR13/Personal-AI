@@ -4,6 +4,8 @@ import { setupChat } from "./chat";
 
 import { setupVaultSettings } from "./vault-settings";
 
+import { setupWorkspace } from "./workspace";
+
 async function showAppVersion(): Promise<void> {
   const versionLabel =
     document.querySelector<HTMLParagraphElement>("#app-version");
@@ -22,6 +24,7 @@ async function showAppVersion(): Promise<void> {
 
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
-  setupChat();
-  setupVaultSettings();
+  const workspace = setupWorkspace();
+  setupChat(workspace.setChatBusy);
+  setupVaultSettings(workspace.vaultChanged, workspace.memorySaved);
 });

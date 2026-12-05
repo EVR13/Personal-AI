@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export function setupVaultSettings(): void {
+export function setupVaultSettings(
+  onVaultChanged: () => void,
+  onMemorySaved: (path: string) => void,
+): void {
   const dialog = document.querySelector<HTMLDialogElement>(
     "#connection-settings",
   );
@@ -88,9 +91,15 @@ export function setupVaultSettings(): void {
       disconnect.disabled = selectedPath === null;
       memoryFields.disabled = selectedPath === null;
 
-      if (dialog.open && document.activeElement === document.body) {
-        const focusTarget = feedback === memoryStatus ? memoryName : choose;
-        focusTarget.focus();
+      if (document.activeElement === document.body) {
+        if (dialog.open) {
+          choose.focus();
+        } else if (
+          feedback === memoryStatus &&
+          !memoryForm.closest("[hidden]")
+        ) {
+          memoryName.focus();
+        }
       }
     }
   };
@@ -103,7 +112,11 @@ export function setupVaultSettings(): void {
         return;
       }
 
+      const changed = selection !== selectedPath;
       showSelection(selection);
+      if (changed) {
+        onVaultChanged();
+      }
       status.textContent = "Vault folder saved.";
     });
   });
@@ -112,6 +125,7 @@ export function setupVaultSettings(): void {
     void runVaultAction("Disconnecting vault…", async () => {
       await invoke("disconnect_obsidian_vault");
       showSelection(null);
+      onVaultChanged();
       status.textContent = "Vault disconnected.";
     });
   });
@@ -131,6 +145,7 @@ export function setupVaultSettings(): void {
         });
         memoryForm.reset();
         memoryStatus.textContent = `Saved ${note}`;
+        onMemorySaved(note);
       },
       memoryStatus,
     );

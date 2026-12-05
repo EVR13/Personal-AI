@@ -11,12 +11,20 @@ type ChatReply = {
   source: { path: string; truncated: boolean } | null;
 };
 
-export function setupChat(): void {
+export function setupChat(setChatBusy: (busy: boolean) => void): void {
   const form = document.querySelector<HTMLFormElement>("#chat-form");
   const messageInput =
     document.querySelector<HTMLTextAreaElement>("#chat-message");
 
   const noteInput = document.querySelector<HTMLInputElement>("#chat-note");
+
+  const attachment =
+    document.querySelector<HTMLDetailsElement>("#chat-attachment");
+  const attachmentLabel = document.querySelector<HTMLSpanElement>(
+    "#chat-attachment-label",
+  );
+  const clearNote =
+    document.querySelector<HTMLButtonElement>("#chat-note-clear");
 
   const sendButton = document.querySelector<HTMLButtonElement>("#chat-send");
 
@@ -36,6 +44,9 @@ export function setupChat(): void {
     !form ||
     !messageInput ||
     !noteInput ||
+    !attachment ||
+    !attachmentLabel ||
+    !clearNote ||
     !sendButton ||
     !stopButton ||
     !status ||
@@ -51,6 +62,25 @@ export function setupChat(): void {
   }
 
   const setConnectionBusy = setupConnectionSettings(sendButton);
+
+  const updateAttachment = (): void => {
+    const path = noteInput.value.trim();
+    attachmentLabel.textContent = path
+      ? `Obsidian note · ${path}`
+      : "Add Obsidian note";
+    attachmentLabel.title = path;
+    clearNote.disabled = noteInput.readOnly || !path;
+  };
+
+  noteInput.addEventListener("input", updateAttachment);
+  clearNote.addEventListener("click", () => {
+    noteInput.value = "";
+
+    attachment.open = false;
+    updateAttachment();
+    messageInput.focus();
+  });
+  updateAttachment();
 
   let activeRequestId: number | null = null;
   let stopping = false;
@@ -127,6 +157,8 @@ export function setupChat(): void {
 
     messageInput.readOnly = true;
     noteInput.readOnly = true;
+    setChatBusy(true);
+    updateAttachment();
     empty.hidden = true;
     prompt.textContent = message;
     turn.hidden = false;
@@ -184,6 +216,8 @@ export function setupChat(): void {
       answer.hidden = false;
       messageInput.value = "";
       noteInput.value = "";
+      attachment.open = false;
+      updateAttachment();
       const usage = completedReply.usage;
       status.textContent = usage
         ? `Reply received. ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`
@@ -204,6 +238,8 @@ export function setupChat(): void {
 
       messageInput.readOnly = false;
       noteInput.readOnly = false;
+      setChatBusy(false);
+      updateAttachment();
       if (document.activeElement === document.body) {
         messageInput.focus();
       }

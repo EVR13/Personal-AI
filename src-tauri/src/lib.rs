@@ -27,7 +27,8 @@ pub fn run() {
             obsidian_vault::load_obsidian_vault,
             obsidian_vault::choose_obsidian_vault,
             obsidian_vault::disconnect_obsidian_vault,
-            memory::remember_fact
+            memory::remember_fact,
+            memory::list_memories
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

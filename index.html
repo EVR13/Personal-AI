@@ -22,72 +22,171 @@
       </button>
     </header>
 
-    <main class="workspace" aria-label="Local chat">
-      <section
-        id="chat-transcript"
-        class="transcript"
-        aria-label="Latest exchange"
-        tabindex="0"
-      >
-        <div class="column">
-          <div id="chat-empty" class="empty">
-            <h2>Local chat</h2>
-            <p>Send a message to your LM Studio model.</p>
-          </div>
+    <div class="shell">
+      <nav class="view-rail" aria-label="Workspace">
+        <button
+          id="show-chat"
+          type="button"
+          aria-controls="chat-view"
+          aria-pressed="true"
+        >
+          Chat
+        </button>
+        <button
+          id="show-memory"
+          type="button"
+          aria-controls="memory-view"
+          aria-pressed="false"
+        >
+          Memory
+        </button>
+      </nav>
+      <main class="workspace-content">
+        <section id="chat-view" class="workspace" aria-label="Local chat">
+          <section
+            id="chat-transcript"
+            class="transcript"
+            aria-label="Latest exchange"
+            tabindex="0"
+          >
+            <div class="column">
+              <div id="chat-empty" class="empty">
+                <h2>Local chat</h2>
+                <p>Send a message to your LM Studio model.</p>
+              </div>
 
-          <article id="chat-turn" class="turn" hidden>
-            <section class="prompt" aria-labelledby="prompt-label">
-              <h2 id="prompt-label">You</h2>
-              <p id="chat-prompt"></p>
-            </section>
+              <article id="chat-turn" class="turn" hidden>
+                <section class="prompt" aria-labelledby="prompt-label">
+                  <h2 id="prompt-label">You</h2>
+                  <p id="chat-prompt"></p>
+                </section>
+                <section
+                  id="chat-answer"
+                  class="answer"
+                  aria-labelledby="reply-label"
+                  hidden
+                >
+                  <h2 id="reply-label">EVR</h2>
+                  <p id="chat-source" hidden></p>
+                  <p id="chat-reply"></p>
+                </section>
+              </article>
+            </div>
+          </section>
+
+          <div class="composer-bar">
+            <form id="chat-form" class="column composer">
+              <label for="chat-message">Message to EVR</label>
+              <textarea
+                id="chat-message"
+                rows="2"
+                maxlength="2000"
+                aria-describedby="chat-keys"
+                required
+              ></textarea>
+              <p id="chat-keys" class="composer-hint">
+                Enter to send · Shift+Enter for a new line
+              </p>
+              <details id="chat-attachment" class="attachment">
+                <summary>
+                  <span id="chat-attachment-label">Add Obsidian note</span>
+                </summary>
+                <div class="attachment-editor">
+                  <label for="chat-note">Path inside the selected vault</label>
+                  <input
+                    id="chat-note"
+                    type="text"
+                    maxlength="500"
+                    placeholder="Projects/EVR.md"
+                    spellcheck="false"
+                    autocomplete="off"
+                  />
+                  <button id="chat-note-clear" type="button" disabled>
+                    Clear note
+                  </button>
+                </div>
+              </details>
+              <div class="composer-actions">
+                <p id="chat-status" role="status"></p>
+                <div class="button-group">
+                  <button id="chat-stop" type="button" disabled>Stop</button>
+                  <button id="chat-send" class="primary" type="submit" disabled>
+                    Send message
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section
+          id="memory-view"
+          class="memory-view"
+          aria-labelledby="memory-heading"
+          hidden
+        >
+          <div class="memory-heading">
+            <h2 id="memory-heading" tabindex="-1">Memory</h2>
+            <button id="memory-refresh" type="button">Refresh</button>
+          </div>
+          <p id="memory-list-status" role="status"></p>
+          <div class="memory-browser">
+            <ul
+              id="memory-list"
+              class="memory-list"
+              aria-label="Saved facts"
+            ></ul>
             <section
-              id="chat-answer"
-              class="answer"
-              aria-labelledby="reply-label"
+              id="memory-detail"
+              aria-labelledby="memory-note-name"
               hidden
             >
-              <h2 id="reply-label">EVR</h2>
-              <p id="chat-source" hidden></p>
-              <p id="chat-reply"></p>
-            </section>
-          </article>
-        </div>
-      </section>
-
-      <div class="composer-bar">
-        <form id="chat-form" class="column composer">
-          <label for="chat-message">Message to EVR</label>
-          <textarea
-            id="chat-message"
-            rows="2"
-            maxlength="2000"
-            aria-describedby="chat-keys"
-            required
-          ></textarea>
-          <p id="chat-keys" class="composer-hint">
-            Enter to send · Shift+Enter for a new line
-          </p>
-          <label for="chat-note">Obsidian note path (optional)</label>
-          <input
-            id="chat-note"
-            type="text"
-            maxlength="500"
-            placeholder="Projects/EVR.md"
-            spellcheck="false"
-            autocomplete="off"
-          />
-          <div class="composer-actions">
-            <p id="chat-status" role="status"></p>
-            <div class="button-group">
-              <button id="chat-stop" type="button" disabled>Stop</button>
-              <button id="chat-send" class="primary" type="submit" disabled>
-                Send message
+              <h3 id="memory-note-name"></h3>
+              <p id="memory-note-path"></p>
+              <p id="memory-note-fact"></p>
+              <button id="memory-use" class="primary" type="button">
+                Use in chat
               </button>
-            </div>
+            </section>
           </div>
-        </form>
-      </div>
-    </main>
+          <form id="memory-form" aria-labelledby="memory-title">
+            <h3 id="memory-title" class="settings-section-title">
+              Remember a fact
+            </h3>
+            <p id="memory-hint">
+              Save a new Markdown note in the selected vault.
+            </p>
+            <fieldset
+              id="memory-fields"
+              aria-describedby="memory-hint"
+              disabled
+            >
+              <label for="memory-name">Short name</label>
+              <input
+                id="memory-name"
+                type="text"
+                maxlength="48"
+                pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+                placeholder="project-name"
+                title="Use letters, numbers, and single hyphens between words."
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+              <label for="memory-fact">Fact to remember</label>
+              <textarea
+                id="memory-fact"
+                rows="3"
+                maxlength="600"
+                required
+              ></textarea>
+              <button class="primary" type="submit">Remember</button>
+            </fieldset>
+            <p id="memory-status" role="status"></p>
+          </form>
+        </section>
+      </main>
+    </div>
 
     <dialog
       id="connection-settings"
@@ -140,36 +239,6 @@
         </div>
         <p id="vault-status" role="status"></p>
       </section>
-
-      <form id="memory-form" aria-labelledby="memory-title">
-        <h3 id="memory-title" class="settings-section-title">
-          Remember a fact
-        </h3>
-        <p id="memory-hint">Save a new Markdown note in the selected vault.</p>
-        <fieldset id="memory-fields" aria-describedby="memory-hint" disabled>
-          <label for="memory-name">Short name</label>
-          <input
-            id="memory-name"
-            type="text"
-            maxlength="48"
-            pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
-            placeholder="project-name"
-            title="Use letters, numbers, and single hyphens between words."
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <label for="memory-fact">Fact to remember</label>
-          <textarea
-            id="memory-fact"
-            rows="3"
-            maxlength="600"
-            required
-          ></textarea>
-          <button class="primary" type="submit">Remember</button>
-        </fieldset>
-        <p id="memory-status" role="status"></p>
-      </form>
     </dialog>
   </body>
 </html>

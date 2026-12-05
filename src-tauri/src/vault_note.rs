@@ -120,7 +120,7 @@ fn read_note(vault: &Path, input: &str) -> Result<NoteExcerpt, String> {
     })
 }
 
-fn read_note_text(reader: impl Read) -> Result<(String, bool), String> {
+pub(crate) fn read_note_text(reader: impl Read) -> Result<(String, bool), String> {
     let mut bytes = Vec::new();
     reader
         .take((MAX_NOTE_BYTES + 1) as u64)

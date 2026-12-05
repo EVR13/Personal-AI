@@ -4,20 +4,23 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::connection_settings::{database_error, open_database};
 
-#[tauri::command]
-pub async fn load_obsidian_vault(app: AppHandle) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        open_database(&app)?
-            .query_row("SELECT path FROM obsidian_vault WHERE id = 1", [], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(database_error)
-    })
-    .await
-    .map_err(|_| "Could not finish loading the selected vault.".to_owned())?
+pub(crate) fn selected_vault_path(
+    connection: &rusqlite::Connection,
+) -> Result<Option<String>, String> {
+    connection
+        .query_row("SELECT path FROM obsidian_vault WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(database_error)
 }
 
+#[tauri::command]
+pub async fn load_obsidian_vault(app: AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || selected_vault_path(&open_database(&app)?))
+        .await
+        .map_err(|_| "Could not finish loading the selected vault.".to_owned())?
+}
 #[tauri::command]
 pub async fn choose_obsidian_vault(
     app: AppHandle,

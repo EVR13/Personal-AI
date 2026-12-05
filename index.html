@@ -130,6 +130,7 @@
             <button id="memory-refresh" type="button">Refresh</button>
           </div>
           <p id="memory-list-status" role="status"></p>
+          <p id="memory-action-status" role="status"></p>
           <div class="memory-browser">
             <ul
               id="memory-list"
@@ -144,9 +145,17 @@
               <h3 id="memory-note-name"></h3>
               <p id="memory-note-path"></p>
               <p id="memory-note-fact"></p>
-              <button id="memory-use" class="primary" type="button">
-                Use in chat
-              </button>
+              <div class="button-group">
+                <button id="memory-use" class="primary" type="button">
+                  Use in chat
+                </button>
+                <button id="memory-correct" type="button" disabled>
+                  Correct
+                </button>
+                <button id="memory-forget" type="button" disabled>
+                  Forget
+                </button>
+              </div>
             </section>
           </div>
           <form id="memory-form" aria-labelledby="memory-title">
@@ -187,6 +196,43 @@
         </section>
       </main>
     </div>
+
+    <dialog id="memory-change-dialog" aria-labelledby="memory-change-title">
+      <form id="memory-change-form">
+        <div class="dialog-heading">
+          <h2 id="memory-change-title"></h2>
+        </div>
+        <p id="memory-change-note"></p>
+        <h3 class="settings-section-title">Current saved fact</h3>
+        <p id="memory-change-current" tabindex="0"></p>
+
+        <div id="memory-change-editor" hidden>
+          <label for="memory-change-fact">Corrected fact</label>
+          <textarea
+            id="memory-change-fact"
+            rows="4"
+            maxlength="600"
+            required
+            disabled
+          ></textarea>
+        </div>
+
+        <p id="memory-change-status" role="status"></p>
+        <div class="button-group">
+          <button id="memory-change-review" type="button" hidden>
+            Review latest note
+          </button>
+          <button id="memory-change-cancel" type="button" autofocus>
+            Cancel
+          </button>
+          <button
+            id="memory-change-confirm"
+            class="primary"
+            type="submit"
+          ></button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog
       id="connection-settings"

@@ -25,6 +25,8 @@ Open **Settings** and use **Choose vault folder** under **Obsidian vault**. Sele
 
 Chat opens first. Open **Memory** to browse saved facts, preview a note, or use **Remember a fact** to create a new Markdown file in the selected vault’s `EVR Memory` folder. **Use in chat** attaches the selected note to your draft. **Refresh** reads changes made in Obsidian. The list recognizes EVR’s managed note format in that folder.
 
+Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
+
 The database upgrades from schema 1 to schema 2 when EVR first opens it. For a downgrade test, use an isolated copy of the schema-1 backup with the older build. Keep the upgraded database for the current build.
 
 ## Project layout

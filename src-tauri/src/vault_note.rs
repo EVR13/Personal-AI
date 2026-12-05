@@ -6,7 +6,7 @@ use tauri::AppHandle;
 
 use crate::obsidian_vault::load_obsidian_vault;
 
-const MAX_NOTE_BYTES: usize = 4 * 1024;
+pub(crate) const MAX_NOTE_BYTES: usize = 4 * 1024;
 const MAX_NOTE_PATH_LENGTH: usize = 500;
 
 #[derive(serde::Serialize)]

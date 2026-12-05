@@ -5,6 +5,8 @@ type SavedMemory = {
   path: string;
   fact: string;
   truncated: boolean;
+  scope: number[];
+  version: number[] | null;
 };
 
 type MemoryCatalog = {
@@ -38,17 +40,43 @@ export function setupWorkspace() {
   const noteInput = element<HTMLInputElement>("#chat-note");
   const chatStatus = element<HTMLParagraphElement>("#chat-status");
 
+  const actionStatus = element<HTMLParagraphElement>("#memory-action-status");
+  const correctButton = element<HTMLButtonElement>("#memory-correct");
+  const forgetButton = element<HTMLButtonElement>("#memory-forget");
+  const changeDialog = element<HTMLDialogElement>("#memory-change-dialog");
+  const changeForm = element<HTMLFormElement>("#memory-change-form");
+  const changeTitle = element<HTMLHeadingElement>("#memory-change-title");
+  const changeNote = element<HTMLParagraphElement>("#memory-change-note");
+  const changeCurrent = element<HTMLParagraphElement>("#memory-change-current");
+  const changeEditor = element<HTMLElement>("#memory-change-editor");
+  const changeFact = element<HTMLTextAreaElement>("#memory-change-fact");
+  const changeStatus = element<HTMLParagraphElement>("#memory-change-status");
+  const changeReview = element<HTMLButtonElement>("#memory-change-review");
+  const changeCancel = element<HTMLButtonElement>("#memory-change-cancel");
+  const changeConfirm = element<HTMLButtonElement>("#memory-change-confirm");
+
   let notes: SavedMemory[] = [];
   let selection: SavedMemory | undefined;
   let revision = 0;
+
+  let pendingChange:
+    | { mode: "correct" | "forget"; note: SavedMemory }
+    | undefined;
+  let changeOpener: HTMLButtonElement | undefined;
+  let changeBusy = false;
+  let canConfirm = false;
 
   function showSelection(): void {
     detail.hidden = selection === undefined;
     detailName.textContent = selection?.name ?? "";
     detailPath.textContent = selection
-      ? `${selection.path}${selection.truncated ? " · excerpt shortened" : ""}`
+      ? `${selection.path}${selection.truncated ? " · preview only. Open the full note in Obsidian to make changes." : ""}`
       : "";
     detailFact.textContent = selection?.fact ?? "";
+
+    correctButton.disabled = !selection?.version;
+    forgetButton.disabled = !selection?.version;
+
     for (const button of list.querySelectorAll<HTMLButtonElement>("button")) {
       button.setAttribute(
         "aria-pressed",
@@ -129,6 +157,167 @@ export function setupWorkspace() {
     }
   }
 
+  function setChangeBusy(busy: boolean): void {
+    changeBusy = busy;
+    changeCancel.disabled = busy;
+    changeReview.disabled = busy;
+    changeConfirm.disabled = busy || !canConfirm;
+    changeFact.readOnly = busy;
+  }
+
+  function openChange(
+    mode: "correct" | "forget",
+    opener: HTMLButtonElement,
+  ): void {
+    if (!selection?.version) {
+      return;
+    }
+
+    pendingChange = { mode, note: selection };
+    changeOpener = opener;
+    canConfirm = true;
+
+    const correcting = mode === "correct";
+    changeTitle.textContent = correcting ? "Correct memory" : "Forget memory?";
+    changeNote.textContent = correcting
+      ? selection.path
+      : `${selection.path} will move to EVR Memory/Archive as a recovery copy.`;
+    changeCurrent.textContent = selection.fact;
+    changeEditor.hidden = !correcting;
+    changeFact.disabled = !correcting;
+    changeFact.value = correcting ? selection.fact : "";
+    changeConfirm.textContent = correcting
+      ? "Save correction"
+      : "Forget memory";
+    changeStatus.textContent = "";
+    changeReview.hidden = true;
+    changeDialog.returnValue = "";
+    setChangeBusy(false);
+    changeDialog.showModal();
+
+    if (correcting) {
+      changeFact.focus();
+    } else {
+      changeCancel.focus();
+    }
+  }
+
+  function sameNotePath(left: string, right: string): boolean {
+    const windowsPath = (path: string): string =>
+      path
+        .trim()
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((part) => part && part !== ".")
+        .join("/")
+        .toLowerCase();
+    return windowsPath(left) === windowsPath(right);
+  }
+
+  correctButton.addEventListener("click", () =>
+    openChange("correct", correctButton),
+  );
+  forgetButton.addEventListener("click", () =>
+    openChange("forget", forgetButton),
+  );
+  changeCancel.addEventListener("click", () => changeDialog.close("cancelled"));
+
+  changeDialog.addEventListener("cancel", (event) => {
+    if (changeBusy) {
+      event.preventDefault();
+    }
+  });
+
+  changeDialog.addEventListener("close", () => {
+    pendingChange = undefined;
+    if (changeDialog.returnValue === "saved") {
+      memoryHeading.focus();
+    } else {
+      changeOpener?.focus();
+    }
+    changeOpener = undefined;
+  });
+
+  changeReview.addEventListener("click", async () => {
+    const change = pendingChange;
+    if (!change || changeBusy) {
+      return;
+    }
+
+    setChangeBusy(true);
+    changeStatus.textContent = "Reading the latest version…";
+    try {
+      const catalog = await invoke<MemoryCatalog | null>("list_memories");
+      const latest = catalog?.notes.find(
+        (note) =>
+          note.path === change.note.path &&
+          note.scope.join(",") === change.note.scope.join(","),
+      );
+
+      if (latest?.version) {
+        pendingChange = { mode: change.mode, note: latest };
+        changeCurrent.textContent = latest.fact;
+        canConfirm = true;
+        changeReview.hidden = true;
+        changeStatus.textContent =
+          "Latest fact loaded. Review it before confirming.";
+      } else {
+        canConfirm = false;
+        changeStatus.textContent =
+          "The same editable note is unavailable. Your draft is still here.";
+      }
+    } catch (error: unknown) {
+      changeStatus.textContent =
+        typeof error === "string" ? error : "Could not load the latest note.";
+    } finally {
+      setChangeBusy(false);
+      if (change.mode === "correct") {
+        changeFact.focus();
+      } else {
+        changeCancel.focus();
+      }
+    }
+  });
+
+  changeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const change = pendingChange;
+    if (!change?.note.version || changeBusy || !canConfirm) {
+      return;
+    }
+
+    const note = change.note;
+    const request = { name: note.name, expectedVersion: note.version };
+    setChangeBusy(true);
+    changeStatus.textContent =
+      change.mode === "correct" ? "Saving correction…" : "Archiving memory…";
+
+    try {
+      if (change.mode === "correct") {
+        await invoke("correct_memory", { ...request, fact: changeFact.value });
+        actionStatus.textContent = `Corrected ${note.name}.`;
+      } else {
+        const archive = await invoke<string>("forget_memory", request);
+        actionStatus.textContent = `Forgot ${note.name}. Recovery copy: ${archive}`;
+        if (sameNotePath(noteInput.value, note.path)) {
+          noteInput.value = "";
+          noteInput.dispatchEvent(new Event("input"));
+          chatStatus.textContent =
+            "Obsidian attachment cleared because the memory was forgotten.";
+        }
+      }
+
+      changeDialog.close("saved");
+      void refresh(note.path);
+    } catch (error: unknown) {
+      changeStatus.textContent =
+        typeof error === "string" ? error : "Could not update the memory.";
+      changeReview.hidden = false;
+    } finally {
+      setChangeBusy(false);
+    }
+  });
+
   chatButton.addEventListener("click", () => showView(false));
   memoryButton.addEventListener("click", () => showView(true));
   refreshButton.addEventListener("click", () => void refresh());
@@ -149,6 +338,9 @@ export function setupWorkspace() {
       notes = [];
       selection = undefined;
       status.textContent = "";
+
+      actionStatus.textContent = "";
+
       refreshButton.disabled = false;
       renderList();
       if (noteInput.value.trim()) {

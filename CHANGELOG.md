@@ -14,6 +14,7 @@
 - Added Obsidian vault selection, restart persistence, and a disconnect action in Settings.
 - Added optional read-only Obsidian excerpts with a source path on completed replies.
 - Added an explicit Remember action that saves one fact as a new Markdown note in the selected vault.
+- Added Correct and Forget for selected memories, with stale-edit checks and recoverable archives.
 
 ### Changed
 

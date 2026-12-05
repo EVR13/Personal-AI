@@ -547,3 +547,25 @@ textarea::placeholder {
     overflow: visible;
   }
 }
+
+#memory-action-status:empty,
+#memory-change-status:empty {
+  display: none;
+}
+
+#memory-change-note,
+#memory-action-status,
+#memory-change-status {
+  overflow-wrap: anywhere;
+}
+
+#memory-change-current {
+  max-block-size: 8rem;
+  padding: 0.6rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--prompt);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

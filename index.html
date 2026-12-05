@@ -70,6 +70,48 @@
                   <p id="chat-source" hidden></p>
                   <p id="chat-reply"></p>
                 </section>
+                <section
+                  id="memory-suggestion"
+                  aria-labelledby="memory-suggestion-title"
+                  hidden
+                >
+                  <h3 id="memory-suggestion-title">Suggested memory</h3>
+                  <p id="memory-suggestion-evidence"></p>
+
+                  <form id="memory-suggestion-form" hidden>
+                    <p id="memory-suggestion-vault" class="composer-hint"></p>
+                    <fieldset id="memory-suggestion-fields">
+                      <label for="memory-suggestion-name">Short name</label>
+                      <input
+                        id="memory-suggestion-name"
+                        type="text"
+                        maxlength="48"
+                        pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required
+                      />
+                      <label for="memory-suggestion-fact">Fact to save</label>
+                      <textarea
+                        id="memory-suggestion-fact"
+                        rows="3"
+                        maxlength="600"
+                        required
+                      ></textarea>
+                      <button class="primary" type="submit">Save memory</button>
+                    </fieldset>
+                  </form>
+
+                  <div class="button-group">
+                    <button id="memory-suggestion-review" type="button">
+                      Review
+                    </button>
+                    <button id="memory-suggestion-dismiss" type="button">
+                      Dismiss
+                    </button>
+                  </div>
+                  <p id="memory-suggestion-status" role="status"></p>
+                </section>
               </article>
             </div>
           </section>

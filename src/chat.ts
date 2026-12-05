@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { setupConnectionSettings } from "./connection-settings";
+import type { MemorySuggestion } from "./memory-suggestions";
 
 type ChatEvent =
   | { kind: "started"; id: number }
@@ -9,9 +10,16 @@ type ChatReply = {
   content: string;
   usage: { prompt_tokens: number; completion_tokens: number } | null;
   source: { path: string; truncated: boolean } | null;
+  memory_suggestion: MemorySuggestion | null;
 };
 
-export function setupChat(setChatBusy: (busy: boolean) => void): void {
+export function setupChat(
+  setChatBusy: (busy: boolean) => void,
+  suggestions: {
+    clear: () => void;
+    offer: (suggestion: MemorySuggestion | null) => void;
+  },
+): void {
   const form = document.querySelector<HTMLFormElement>("#chat-form");
   const messageInput =
     document.querySelector<HTMLTextAreaElement>("#chat-message");
@@ -151,6 +159,8 @@ export function setupChat(setChatBusy: (busy: boolean) => void): void {
       return;
     }
 
+    suggestions.clear();
+
     const notePath = noteInput.value.trim() || null;
     sendButton.disabled = true;
     setConnectionBusy(true);
@@ -222,6 +232,8 @@ export function setupChat(setChatBusy: (busy: boolean) => void): void {
       status.textContent = usage
         ? `Reply received. ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`
         : "Reply received. Token counts unavailable.";
+
+      suggestions.offer(completedReply.memory_suggestion);
     } catch (error: unknown) {
       const message =
         typeof error === "string" ? error : "Could not get a reply. Try again.";

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 export function setupVaultSettings(
   onVaultChanged: () => void,
   onMemorySaved: (path: string) => void,
+  onVaultSelection: (path: string | null) => void,
 ): void {
   const dialog = document.querySelector<HTMLDialogElement>(
     "#connection-settings",
@@ -51,6 +52,7 @@ export function setupVaultSettings(
 
   const showSelection = (selection: string | null): void => {
     selectedPath = selection;
+    onVaultSelection(selection);
     path.textContent = selection ?? "No vault selected.";
     choose.textContent = selection
       ? "Change vault folder"
@@ -142,6 +144,7 @@ export function setupVaultSettings(
         const note = await invoke<string>("remember_fact", {
           name: memoryName.value,
           fact: memoryFact.value,
+          expectedVault: null,
         });
         memoryForm.reset();
         memoryStatus.textContent = `Saved ${note}`;

@@ -1,0 +1,192 @@
+use sha2::{Digest, Sha256};
+
+const MAX_SUGGESTION_LENGTH: usize = 220;
+
+const RULES: &[(&str, &str)] = &[
+    ("i prefer ", "preference"),
+    ("i usually use ", "tool"),
+    ("i use ", "tool"),
+    ("my main editor is ", "editor"),
+    ("my default editor is ", "editor"),
+    ("my project uses ", "project"),
+    ("i usually ", "routine"),
+];
+
+const SKIP_MESSAGE_PHRASES: &[&str] = &[
+    "don't remember",
+    "don’t remember",
+    "do not remember",
+    "don't save",
+    "don’t save",
+    "do not save",
+    "don't store",
+    "don’t store",
+    "do not store",
+    "off the record",
+    "keep this private",
+    "for example",
+    "pretend ",
+    "hypothetically",
+    "password",
+    "passcode",
+    "api key",
+    "api token",
+    "access token",
+    "private key",
+    "recovery code",
+    "verification code",
+    "credit card",
+    "bank account",
+    "social security",
+    "phone number",
+    "home address",
+    "diagnosed with",
+];
+
+const TRANSIENT_PHRASES: &[&str] = &[
+    " today",
+    " tonight",
+    " tomorrow",
+    " right now",
+    " for now",
+    " this time",
+    " this week",
+    " temporarily",
+];
+
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub struct MemorySuggestion {
+    pub name: String,
+    pub fact: String,
+}
+
+pub fn suggest_memory(message: &str) -> Option<MemorySuggestion> {
+    let lower = message.to_lowercase();
+    if message.contains(['`', '"', '“', '”', '@'])
+        || SKIP_MESSAGE_PHRASES
+            .iter()
+            .any(|phrase| lower.contains(phrase))
+    {
+        return None;
+    }
+
+    message
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('>'))
+        .find_map(suggest_from_line)
+}
+
+fn suggest_from_line(line: &str) -> Option<MemorySuggestion> {
+    let mut start = 0;
+    for (offset, character) in line.char_indices() {
+        let end = offset + character.len_utf8();
+        let sentence_end = matches!(character, '.' | '!' | '?')
+            && line[end..].chars().next().is_none_or(char::is_whitespace);
+
+        if sentence_end {
+            if let Some(suggestion) = suggest_from_sentence(&line[start..end]) {
+                return Some(suggestion);
+            }
+            start = end;
+        }
+    }
+
+    suggest_from_sentence(&line[start..])
+}
+
+fn suggest_from_sentence(sentence: &str) -> Option<MemorySuggestion> {
+    let fact = sentence.trim();
+    if fact.ends_with('?')
+        || fact.encode_utf16().count() > MAX_SUGGESTION_LENGTH
+        || fact.chars().any(char::is_control)
+        || fact.chars().filter(char::is_ascii_digit).count() >= 7
+    {
+        return None;
+    }
+
+    let lower = fact.to_lowercase();
+    if TRANSIENT_PHRASES
+        .iter()
+        .any(|phrase| lower.contains(phrase))
+    {
+        return None;
+    }
+
+    let (detail, kind) = RULES
+        .iter()
+        .find_map(|&(prefix, kind)| lower.strip_prefix(prefix).map(|detail| (detail, kind)))?;
+    let detail = detail.trim_end_matches(['.', '!']).trim();
+    let first_word = detail.split_whitespace().next()?;
+    if !detail.chars().any(char::is_alphanumeric)
+        || matches!(
+            first_word,
+            "it" | "this" | "that" | "these" | "those" | "them"
+        )
+    {
+        return None;
+    }
+
+    let key = lower.trim_end_matches(['.', '!']).trim();
+    let digest = Sha256::digest(key.as_bytes());
+    let suffix: String = digest[..6]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+
+    Some(MemorySuggestion {
+        name: format!("chat-{kind}-{suffix}"),
+        fact: fact.to_owned(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggests_one_exact_statement_from_regular_chat() {
+        let suggestion = suggest_memory(
+            "Hi EVR. I usually use Node.js for tooling. I prefer short replies. Can you help?",
+        )
+        .unwrap();
+
+        assert_eq!(suggestion.fact, "I usually use Node.js for tooling.");
+        assert!(suggestion.name.starts_with("chat-tool-"));
+    }
+
+    #[test]
+    fn skips_questions_quotes_and_ambiguous_statements() {
+        for input in [
+            "Can you explain Rust lifetimes?",
+            "I use VS Code?",
+            "\"I prefer short replies.\"",
+            "> I use VS Code. I prefer short replies.",
+            "I prefer it.",
+            "For example, I prefer short replies.",
+        ] {
+            assert!(suggest_memory(input).is_none(), "{input}");
+        }
+    }
+
+    #[test]
+    fn skips_temporary_private_and_opted_out_messages() {
+        for input in [
+            "I use VS Code today.",
+            "I prefer concise replies. Do not save this.",
+            "I use my API key for this.",
+            "I usually contact evr@example.com.",
+            "I prefer using account 1234567.",
+        ] {
+            assert!(suggest_memory(input).is_none(), "{input}");
+        }
+    }
+
+    #[test]
+    fn uses_the_same_default_name_for_case_and_punctuation_variants() {
+        let first = suggest_memory("I prefer concise replies.").unwrap();
+        let second = suggest_memory("i prefer concise replies!").unwrap();
+
+        assert_eq!(first.name, second.name);
+        assert_ne!(first.fact, second.fact);
+    }
+}

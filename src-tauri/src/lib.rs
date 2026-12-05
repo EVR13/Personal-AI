@@ -3,6 +3,7 @@ mod chat_control;
 mod chat_stream;
 mod connection_settings;
 mod memory;
+mod memory_suggestion;
 mod obsidian_vault;
 mod vault_note;
 

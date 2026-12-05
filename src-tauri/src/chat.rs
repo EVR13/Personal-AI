@@ -1,6 +1,7 @@
 use crate::chat_control::ActiveChat;
 use crate::chat_stream::ChatReply;
 use crate::connection_settings::load_connection_settings;
+use crate::memory_suggestion::{MemorySuggestion, suggest_memory};
 use crate::vault_note::{VaultSource, load_note_excerpt};
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ pub struct ChatCompletion {
     #[serde(flatten)]
     reply: ChatReply,
     source: Option<VaultSource>,
+    memory_suggestion: Option<MemorySuggestion>,
 }
 
 #[tauri::command]
@@ -144,5 +146,15 @@ async fn stream_chat(
     })
     .await?;
 
-    Ok(ChatCompletion { reply, source })
+    let memory_suggestion = if source.is_none() {
+        suggest_memory(message)
+    } else {
+        None
+    };
+
+    Ok(ChatCompletion {
+        reply,
+        source,
+        memory_suggestion,
+    })
 }

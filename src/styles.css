@@ -569,3 +569,37 @@ textarea::placeholder {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+#memory-suggestion {
+  max-inline-size: 70ch;
+  margin-block-start: 1.25rem;
+  padding-block-start: 0.8rem;
+  border-block-start: 1px solid var(--line);
+}
+
+#memory-suggestion h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#memory-suggestion p,
+#memory-suggestion .button-group {
+  margin-block: 0.4rem;
+}
+
+#memory-suggestion-fields {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0.5rem 0;
+  padding: 0;
+  border: 0;
+}
+
+#memory-suggestion-fields button {
+  justify-self: start;
+}
+
+#memory-suggestion-status:empty {
+  display: none;
+}

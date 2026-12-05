@@ -18,12 +18,32 @@ const MAX_NAME_LENGTH: usize = 48;
 const MAX_FACT_LENGTH: usize = 600;
 
 #[tauri::command]
-pub async fn remember_fact(app: AppHandle, name: String, fact: String) -> Result<String, String> {
+pub async fn remember_fact(
+    app: AppHandle,
+    name: String,
+    fact: String,
+    expected_vault: Option<String>,
+) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        with_selected_vault(&app, |vault| save_memory(vault, &name, &fact))
+        with_selected_vault(&app, |vault| {
+            save_to_reviewed_vault(vault, expected_vault.as_deref(), &name, &fact)
+        })
     })
     .await
     .map_err(|_| "Could not finish saving the memory.".to_owned())?
+}
+
+fn save_to_reviewed_vault(
+    vault: &Path,
+    expected_vault: Option<&str>,
+    name: &str,
+    fact: &str,
+) -> Result<String, String> {
+    if expected_vault.is_some_and(|expected| vault.as_os_str() != Path::new(expected).as_os_str()) {
+        return Err("The selected vault changed. Review the destination before saving.".to_owned());
+    }
+
+    save_memory(vault, name, fact)
 }
 
 #[tauri::command]
@@ -406,6 +426,24 @@ fn is_redirected(metadata: &fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reviewed_save_refuses_a_different_vault() {
+        let reviewed = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let expected = reviewed.path().to_str().unwrap();
+
+        assert!(
+            save_to_reviewed_vault(other.path(), Some(expected), "editor", "I use VS Code.")
+                .is_err()
+        );
+        assert!(!other.path().join(MEMORY_FOLDER).exists());
+
+        let saved =
+            save_to_reviewed_vault(reviewed.path(), Some(expected), "editor", "I use VS Code.")
+                .unwrap();
+        assert!(reviewed.path().join(saved).is_file());
+    }
 
     #[test]
     fn corrects_the_reviewed_fact_at_the_same_path() {

@@ -603,3 +603,30 @@ textarea::placeholder {
 #memory-suggestion-status:empty {
   display: none;
 }
+
+#memory-suggestion-note-name,
+#response-preferences-fields {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+#response-preferences-form {
+  margin-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+
+#response-preferences-fields {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+#response-preferences-fields button {
+  justify-self: start;
+}
+
+#response-preferences-help,
+#response-preferences-status {
+  margin-block: 0.35rem;
+}

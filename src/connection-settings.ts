@@ -42,7 +42,11 @@ export function setupConnectionSettings(
   }
 
   openButton.addEventListener("click", () => dialog.showModal());
-  dialog.addEventListener("close", () => openButton.focus());
+  dialog.addEventListener("close", () => {
+    if (document.activeElement === document.body) {
+      openButton.focus();
+    }
+  });
 
   let hasLoadedSettings = false;
 

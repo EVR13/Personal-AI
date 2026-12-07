@@ -1,8 +1,8 @@
 use crate::chat_control::ActiveChat;
 use crate::chat_stream::ChatReply;
-use crate::connection_settings::load_connection_settings;
 use crate::memory::recall_memories;
 use crate::memory_suggestion::{MemorySuggestion, suggest_memory};
+use crate::response_preferences::{apply_response_preferences, load_chat_settings};
 use crate::vault_note::{VaultSource, load_note_excerpt};
 use std::time::Duration;
 
@@ -119,7 +119,8 @@ async fn stream_chat(
         }
     };
 
-    let settings = load_connection_settings(app).await?;
+    let (settings, wording) = load_chat_settings(app).await?;
+    let content = apply_response_preferences(content, &wording);
     let port = settings.port;
     let model = settings.model;
     let url = format!("http://127.0.0.1:{port}/v1/chat/completions");

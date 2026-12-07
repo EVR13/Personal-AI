@@ -1,6 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { setupChat } from "./chat";
 import { setupMemorySuggestions } from "./memory-suggestions";
+import { setupResponsePreferences } from "./response-preferences";
 import { setupVaultSettings } from "./vault-settings";
 import { setupWorkspace } from "./workspace";
 
@@ -23,7 +24,11 @@ async function showAppVersion(): Promise<void> {
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
   const workspace = setupWorkspace();
-  const suggestions = setupMemorySuggestions(workspace.memorySaved);
+  const reviewPreferences = setupResponsePreferences();
+  const suggestions = setupMemorySuggestions(
+    workspace.memorySaved,
+    reviewPreferences,
+  );
   setupChat(workspace.setChatBusy, suggestions);
   setupVaultSettings(
     workspace.vaultChanged,

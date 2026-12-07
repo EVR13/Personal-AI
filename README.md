@@ -13,6 +13,8 @@ npm.cmd run tauri dev
 
 ## Local chat
 
+To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
+
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.
 
 Start LM Studio’s local server and load your model. Open **Settings** in EVR to change the port or model ID under **LM Studio**. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
@@ -33,7 +35,7 @@ After a regular chat, EVR may suggest one short preference, tool choice, or rout
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
 
-The database upgrades from schema 1 to schema 2 when EVR first opens it. For a downgrade test, use an isolated copy of the schema-1 backup with the older build. Keep the upgraded database for the current build.
+The settings database upgrades to schema 3 while preserving the saved LM Studio connection and vault selection. Keep the verified pre-upgrade backup for downgrade testing with older builds. Response preferences are stored in the settings database.
 
 ## Project layout
 

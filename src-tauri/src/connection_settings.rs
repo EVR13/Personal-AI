@@ -48,7 +48,7 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(database_error)?;
 
-    if !(0..=2).contains(&version) {
+    if !(0..=3).contains(&version) {
         return Err(format!(
             "EVR cannot open settings with database version {version}."
         ));
@@ -78,6 +78,18 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
             .map_err(database_error)?;
     }
 
+    if version < 3 {
+        transaction
+            .execute_batch(
+                "CREATE TABLE response_preferences (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    wording TEXT NOT NULL
+                );
+                PRAGMA user_version = 3;",
+            )
+            .map_err(database_error)?;
+    }
+
     transaction.commit().map_err(database_error)
 }
 
@@ -95,7 +107,7 @@ pub(crate) fn open_database(app: &AppHandle) -> Result<Connection, String> {
     Ok(connection)
 }
 
-fn read_settings(connection: &Connection) -> Result<ConnectionSettings, String> {
+pub(crate) fn read_settings(connection: &Connection) -> Result<ConnectionSettings, String> {
     let saved = connection
         .query_row(
             "SELECT port, model FROM connection_settings WHERE id = 1",
@@ -154,6 +166,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn upgrades_schema_two_and_preserves_the_saved_model_and_vault() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE connection_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
+                    model TEXT NOT NULL
+                );
+                CREATE TABLE obsidian_vault (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    path TEXT NOT NULL
+                );
+                INSERT INTO connection_settings VALUES (1, 5990, 'local/existing-model');
+                INSERT INTO obsidian_vault VALUES (1, 'existing-test-vault');
+                PRAGMA user_version = 2;",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let settings = read_settings(&connection).unwrap();
+        assert_eq!(settings.port, 5990);
+        assert_eq!(settings.model, "local/existing-model");
+        assert_eq!(
+            crate::obsidian_vault::selected_vault_path(&connection)
+                .unwrap()
+                .as_deref(),
+            Some("existing-test-vault"),
+        );
+
+        let count: i64 = connection
+            .query_row("SELECT COUNT(*) FROM response_preferences", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
     fn upgrades_version_one_without_changing_saved_connection_settings() {
         let mut connection = Connection::open_in_memory().unwrap();
         connection
@@ -176,7 +228,7 @@ mod tests {
         let version: i32 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         let vault_count: i64 = connection
             .query_row("SELECT COUNT(*) FROM obsidian_vault", [], |row| row.get(0))
             .unwrap();

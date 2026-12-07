@@ -81,24 +81,43 @@
                   <form id="memory-suggestion-form" hidden>
                     <p id="memory-suggestion-vault" class="composer-hint"></p>
                     <fieldset id="memory-suggestion-fields">
-                      <label for="memory-suggestion-name">Short name</label>
-                      <input
-                        id="memory-suggestion-name"
-                        type="text"
-                        maxlength="48"
-                        pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
-                        autocomplete="off"
-                        spellcheck="false"
-                        required
-                      />
-                      <label for="memory-suggestion-fact">Fact to save</label>
+                      <div id="memory-suggestion-note-name">
+                        <label for="memory-suggestion-name">Short name</label>
+                        <input
+                          id="memory-suggestion-name"
+                          type="text"
+                          maxlength="48"
+                          pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+                          autocomplete="off"
+                          spellcheck="false"
+                          required
+                        />
+                      </div>
+                      <label for="memory-suggestion-fact"
+                        >Proposed wording</label
+                      >
                       <textarea
                         id="memory-suggestion-fact"
                         rows="3"
                         maxlength="600"
                         required
                       ></textarea>
-                      <button class="primary" type="submit">Save memory</button>
+                      <div class="button-group">
+                        <button
+                          id="memory-suggestion-save"
+                          class="primary"
+                          type="submit"
+                        >
+                          Save memory
+                        </button>
+                        <button
+                          id="memory-suggestion-apply"
+                          type="button"
+                          hidden
+                        >
+                          Apply to future replies…
+                        </button>
+                      </div>
                     </fieldset>
                   </form>
 
@@ -310,6 +329,34 @@
           <button class="primary" type="submit">Save settings</button>
         </fieldset>
         <p id="connection-status" role="status"></p>
+      </form>
+
+      <form
+        id="response-preferences-form"
+        aria-labelledby="response-preferences-title"
+      >
+        <h3 id="response-preferences-title" class="settings-section-title">
+          Response preferences
+        </h3>
+        <fieldset id="response-preferences-fields" disabled>
+          <label for="response-preferences-wording"
+            >Defaults for future replies</label
+          >
+          <textarea
+            id="response-preferences-wording"
+            rows="4"
+            maxlength="400"
+            aria-describedby="response-preferences-help"
+          ></textarea>
+          <p id="response-preferences-help" class="composer-hint">
+            Save an empty field to return to the model’s defaults.
+          </p>
+          <button class="primary" type="submit">Save preferences</button>
+        </fieldset>
+        <p id="response-preferences-status" role="status"></p>
+        <button id="response-preferences-retry" type="button" hidden>
+          Retry loading
+        </button>
       </form>
 
       <section id="vault-settings" aria-labelledby="vault-settings-label">

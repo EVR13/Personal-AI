@@ -18,6 +18,7 @@
 - Added optional memory suggestions from regular chats with editable review and explicit saving.
 - Added automatic recall of relevant approved memories with source paths on completed replies.
 - Added local Graphify relationship recall for directly linked approved memory notes.
+- Added editable response preferences that can be explicitly approved from a chat suggestion.
 
 ### Changed
 

@@ -3,9 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 export type MemorySuggestion = {
   name: string;
   fact: string;
+  can_apply_to_replies: boolean;
 };
 
-export function setupMemorySuggestions(onSaved: (path: string) => void) {
+export function setupMemorySuggestions(
+  onSaved: (path: string) => void,
+  onReviewPreferences: (draft: string) => string | null,
+) {
   const card = document.querySelector<HTMLElement>("#memory-suggestion");
   const evidence = document.querySelector<HTMLParagraphElement>(
     "#memory-suggestion-evidence",
@@ -34,6 +38,16 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
   const status = document.querySelector<HTMLParagraphElement>(
     "#memory-suggestion-status",
   );
+
+  const noteName = document.querySelector<HTMLElement>(
+    "#memory-suggestion-note-name",
+  );
+  const save = document.querySelector<HTMLButtonElement>(
+    "#memory-suggestion-save",
+  );
+  const apply = document.querySelector<HTMLButtonElement>(
+    "#memory-suggestion-apply",
+  );
   const composer = document.querySelector<HTMLTextAreaElement>("#chat-message");
 
   if (
@@ -47,6 +61,9 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
     !review ||
     !dismiss ||
     !status ||
+    !noteName ||
+    !save ||
+    !apply ||
     !composer
   ) {
     throw new Error(
@@ -55,7 +72,8 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
   }
 
   let selectedVault: string | null = null;
-  let pending: { suggestion: MemorySuggestion; vault: string } | null = null;
+  let pending: { suggestion: MemorySuggestion; vault: string | null } | null =
+    null;
   let generation = 0;
   const handled = new Set<string>();
 
@@ -84,12 +102,32 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
       return;
     }
 
-    destination.textContent = `Save to ${pending.vault}`;
+    const hasVault = pending.vault !== null;
+    destination.hidden = !hasVault;
+    destination.textContent = pending.vault
+      ? `Save memory to ${pending.vault}`
+      : "";
+    noteName.hidden = !hasVault;
+    name.disabled = !hasVault;
+    save.hidden = !hasVault;
+    save.disabled = !hasVault;
+    apply.hidden = !pending.suggestion.can_apply_to_replies;
     name.value = pending.suggestion.name;
     fact.value = pending.suggestion.fact;
     form.hidden = false;
     review.hidden = true;
     fact.focus();
+  });
+
+  apply.addEventListener("click", () => {
+    if (!pending?.suggestion.can_apply_to_replies) {
+      return;
+    }
+
+    const error = onReviewPreferences(fact.value);
+    if (error) {
+      status.textContent = error;
+    }
   });
 
   dismiss.addEventListener("click", () => {
@@ -102,7 +140,7 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const reviewed = pending;
-    if (!reviewed || form.hidden || fields.disabled) {
+    if (!reviewed?.vault || form.hidden || fields.disabled) {
       return;
     }
 
@@ -158,14 +196,20 @@ export function setupMemorySuggestions(onSaved: (path: string) => void) {
   return {
     clear,
     offer(suggestion: MemorySuggestion | null): void {
-      if (!suggestion || !selectedVault || handled.has(suggestion.name)) {
+      if (
+        !suggestion ||
+        (!selectedVault && !suggestion.can_apply_to_replies) ||
+        handled.has(suggestion.name)
+      ) {
         return;
       }
 
       pending = { suggestion, vault: selectedVault };
       evidence.textContent = suggestion.fact;
       card.hidden = false;
-      status.textContent = "Review the fact before saving it to Obsidian.";
+      status.textContent = suggestion.can_apply_to_replies
+        ? "Review this suggestion for future replies."
+        : "Review the fact before saving it to Obsidian.";
     },
     setVault(path: string | null): void {
       if (path !== selectedVault) {

@@ -4,6 +4,8 @@ const MAX_SUGGESTION_LENGTH: usize = 220;
 
 const RULES: &[(&str, &str)] = &[
     ("i prefer ", "preference"),
+    ("i'd prefer ", "preference"),
+    ("i’d prefer ", "preference"),
     ("i usually use ", "tool"),
     ("i use ", "tool"),
     ("my main editor is ", "editor"),
@@ -58,6 +60,7 @@ const TRANSIENT_PHRASES: &[&str] = &[
 pub struct MemorySuggestion {
     pub name: String,
     pub fact: String,
+    pub can_apply_to_replies: bool,
 }
 
 pub fn suggest_memory(message: &str) -> Option<MemorySuggestion> {
@@ -133,15 +136,46 @@ fn suggest_from_sentence(sentence: &str) -> Option<MemorySuggestion> {
         .map(|byte| format!("{byte:02x}"))
         .collect();
 
+    let can_apply_to_replies = kind == "preference"
+        && detail
+            .split(|character: char| !character.is_alphanumeric())
+            .any(|word| {
+                matches!(
+                    word,
+                    "reply"
+                        | "replies"
+                        | "respond"
+                        | "response"
+                        | "responses"
+                        | "answer"
+                        | "answers"
+                        | "explain"
+                        | "explanation"
+                        | "explanations"
+                        | "summaries"
+                        | "tone"
+                )
+            });
+
     Some(MemorySuggestion {
         name: format!("chat-{kind}-{suffix}"),
         fact: fact.to_owned(),
+        can_apply_to_replies,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offers_reply_preferences_for_response_style_and_keeps_tool_facts_separate() {
+        let style = suggest_memory("I'd prefer replies in short bullet points.").unwrap();
+        assert!(style.can_apply_to_replies);
+
+        let tool = suggest_memory("I prefer VS Code.").unwrap();
+        assert!(!tool.can_apply_to_replies);
+    }
 
     #[test]
     fn suggests_one_exact_statement_from_regular_chat() {

@@ -27,6 +27,8 @@ Chat opens first. Open **Memory** to browse saved facts, preview a note, or use 
 
 For ordinary chat, EVR can automatically include up to two relevant facts from the selected vault’s `EVR Memory` folder. It matches keywords locally, caps the serialized memory context at 1,200 bytes, and shows the included note paths on the completed reply. An explicitly attached note takes precedence. Corrected facts are read from disk on the next send, and forgotten notes are outside the active memory list.
 
+EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in the selected vault. When keyword recall finds one fact, a direct Graphify link can supply a second approved fact within the existing context budget. Build the graph from the notes you want connected, use the local LM Studio endpoint for Markdown extraction, and rebuild after editing linked notes.
+
 After a regular chat, EVR may suggest one short preference, tool choice, or routine from your message. With a vault selected, open **Review** to edit the name and fact, then choose **Save memory** to create the note. **Dismiss** clears the suggestion for the current session. Direct statements such as “I prefer concise replies” work best. The suggestion check uses zero additional LM Studio requests.
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.

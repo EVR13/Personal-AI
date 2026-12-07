@@ -1,14 +1,17 @@
+use crate::graphify::GraphRelationship;
 use std::collections::BTreeSet;
 
 const MAX_MEMORIES: usize = 2;
 const MAX_CONTEXT_BYTES: usize = 1_200;
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 pub(crate) struct MemoryReference {
     #[serde(skip_serializing)]
     pub(crate) name: String,
     pub(crate) path: String,
     pub(crate) fact: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) via_graphify: Option<GraphRelationship>,
 }
 
 pub(crate) struct MemoryQuery {
@@ -53,25 +56,7 @@ impl MemoryQuery {
                 .then_with(|| left.1.name.cmp(&right.1.name))
         });
 
-        let mut selected = Vec::new();
-        let mut used_bytes = 2; // The JSON array brackets.
-        for (_, note) in ranked {
-            let Ok(encoded) = serde_json::to_vec(&note) else {
-                continue;
-            };
-            let bytes = encoded.len() + usize::from(!selected.is_empty());
-            if used_bytes + bytes > MAX_CONTEXT_BYTES {
-                continue;
-            }
-
-            used_bytes += bytes;
-            selected.push(note);
-            if selected.len() == MAX_MEMORIES {
-                break;
-            }
-        }
-
-        selected
+        fit_context(ranked.into_iter().map(|(_, note)| note))
     }
 
     fn score(&self, note: &MemoryReference) -> Option<usize> {
@@ -93,6 +78,29 @@ impl MemoryQuery {
 
         (shared >= 2 || direct_match).then_some(3 * name_matches + fact_matches)
     }
+}
+
+pub(crate) fn fit_context(
+    candidates: impl IntoIterator<Item = MemoryReference>,
+) -> Vec<MemoryReference> {
+    let mut selected = Vec::new();
+    let mut used_bytes = 2; // The JSON array brackets.
+    for note in candidates {
+        let Ok(encoded) = serde_json::to_vec(&note) else {
+            continue;
+        };
+        let bytes = encoded.len() + usize::from(!selected.is_empty());
+        if used_bytes + bytes > MAX_CONTEXT_BYTES {
+            continue;
+        }
+
+        used_bytes += bytes;
+        selected.push(note);
+        if selected.len() == MAX_MEMORIES {
+            break;
+        }
+    }
+    selected
 }
 
 fn is_direct_topic(term: &str) -> bool {
@@ -141,6 +149,7 @@ mod tests {
             name: name.to_owned(),
             path: format!("EVR Memory/evr-{name}.md"),
             fact: fact.to_owned(),
+            via_graphify: None,
         }
     }
 

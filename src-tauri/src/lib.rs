@@ -2,6 +2,7 @@ mod chat;
 mod chat_control;
 mod chat_stream;
 mod connection_settings;
+mod graphify;
 mod memory;
 mod memory_recall;
 mod memory_suggestion;

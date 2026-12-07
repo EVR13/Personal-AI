@@ -1,0 +1,144 @@
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use crate::memory_recall::MemoryReference;
+
+const MAX_GRAPH_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone, serde::Serialize)]
+pub(crate) struct GraphRelationship {
+    from_path: String,
+    relation: String,
+    confidence: &'static str,
+}
+
+#[derive(Deserialize)]
+struct Graph {
+    nodes: Vec<Node>,
+    #[serde(alias = "edges")]
+    links: Vec<Link>,
+}
+
+#[derive(Deserialize, Eq, Hash, PartialEq)]
+#[serde(untagged)]
+enum NodeId {
+    Text(String),
+    Number(i64),
+}
+
+#[derive(Deserialize)]
+struct Node {
+    id: NodeId,
+    source_file: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Link {
+    source: NodeId,
+    target: NodeId,
+    relation: Option<String>,
+    confidence: Option<String>,
+}
+
+pub(crate) fn linked_memory(
+    reader: impl Read,
+    folder: &Path,
+    seed: &MemoryReference,
+    approved: &[MemoryReference],
+) -> Option<MemoryReference> {
+    let mut bytes = Vec::new();
+    reader
+        .take((MAX_GRAPH_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > MAX_GRAPH_BYTES {
+        return None;
+    }
+
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    let graph: Graph = serde_json::from_slice(json).ok()?;
+
+    let mut by_source = HashMap::new();
+    for note in approved {
+        let Some((_, filename)) = note.path.rsplit_once('/') else {
+            continue;
+        };
+        by_source.insert(source_key(filename), note);
+        by_source.insert(source_key(&note.path), note);
+        by_source.insert(source_key(&folder.join(filename).to_string_lossy()), note);
+    }
+
+    let by_node: HashMap<_, _> = graph
+        .nodes
+        .into_iter()
+        .filter_map(|node| {
+            let source = source_key(node.source_file.as_deref()?);
+            Some((node.id, *by_source.get(&source)?))
+        })
+        .collect();
+
+    let mut neighbors: Vec<_> = graph
+        .links
+        .into_iter()
+        .filter_map(|link| {
+            let left = *by_node.get(&link.source)?;
+            let right = *by_node.get(&link.target)?;
+            let other = if left.path == seed.path && right.path != seed.path {
+                right
+            } else if right.path == seed.path && left.path != seed.path {
+                left
+            } else {
+                return None;
+            };
+
+            let (rank, confidence) = match link.confidence.as_deref()? {
+                "EXTRACTED" => (2, "EXTRACTED"),
+                "INFERRED" => (1, "INFERRED"),
+                _ => return None,
+            };
+            let relation = link.relation?;
+            if relation.is_empty()
+                || relation.len() > 48
+                || !relation
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+            {
+                return None;
+            }
+
+            Some((rank, other, relation, confidence))
+        })
+        .collect();
+
+    neighbors.sort_by(|left, right| {
+        right
+            .0
+            .cmp(&left.0)
+            .then_with(|| left.1.path.cmp(&right.1.path))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+
+    let (_, other, relation, confidence) = neighbors.into_iter().next()?;
+    let mut note = (*other).clone();
+    note.via_graphify = Some(GraphRelationship {
+        from_path: seed.path.clone(),
+        relation,
+        confidence,
+    });
+    Some(note)
+}
+
+fn source_key(path: &str) -> String {
+    let normalized = path.replace('\\', "/");
+    let normalized = normalized.strip_prefix("//?/").unwrap_or(&normalized);
+    let normalized = normalized.strip_prefix("./").unwrap_or(normalized);
+
+    if cfg!(windows) {
+        normalized.to_ascii_lowercase()
+    } else {
+        normalized.to_owned()
+    }
+}

@@ -17,6 +17,7 @@
 - Added Correct and Forget for selected memories, with stale-edit checks and recoverable archives.
 - Added optional memory suggestions from regular chats with editable review and explicit saving.
 - Added automatic recall of relevant approved memories with source paths on completed replies.
+- Added local Graphify relationship recall for directly linked approved memory notes.
 
 ### Changed
 

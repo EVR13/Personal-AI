@@ -8,7 +8,8 @@ use tauri::AppHandle;
 use tempfile::{Builder, NamedTempFile};
 
 use crate::connection_settings::{database_error, open_database};
-use crate::memory_recall::{MemoryQuery, MemoryReference};
+use crate::graphify::linked_memory;
+use crate::memory_recall::{MemoryQuery, MemoryReference, fit_context};
 use crate::obsidian_vault::{load_obsidian_vault, selected_vault_path};
 use crate::vault_note::{MAX_NOTE_BYTES, read_note_text};
 
@@ -376,7 +377,7 @@ pub(crate) async fn recall_memories(
 
 fn relevant_memories(vault: &Path, query: &MemoryQuery) -> Result<Vec<MemoryReference>, String> {
     let catalog = list_saved_memories(vault)?;
-    let candidates = catalog
+    let candidates: Vec<_> = catalog
         .notes
         .into_iter()
         .filter(|note| !note.truncated && validate_fact(&note.fact).is_ok())
@@ -384,9 +385,47 @@ fn relevant_memories(vault: &Path, query: &MemoryQuery) -> Result<Vec<MemoryRefe
             name: note.name,
             path: note.path,
             fact: note.fact,
-        });
+            via_graphify: None,
+        })
+        .collect();
 
-    Ok(query.select(candidates))
+    let selected = query.select(candidates.iter().cloned());
+    if let [seed] = selected.as_slice() {
+        if let Some(neighbor) = graphify_neighbor(vault, seed, &candidates) {
+            return Ok(fit_context([seed.clone(), neighbor]));
+        }
+    }
+
+    Ok(selected)
+}
+
+fn graphify_neighbor(
+    vault: &Path,
+    seed: &MemoryReference,
+    candidates: &[MemoryReference],
+) -> Option<MemoryReference> {
+    let folder = open_memory_folder(vault, false).ok().flatten()?;
+    let output = open_child_folder(&folder, "graphify-out", false)
+        .ok()
+        .flatten()?;
+    let graph_path = resolve_note_file(&output, &output.join("graph.json"))
+        .ok()
+        .flatten()?;
+    let file = fs::File::open(graph_path).ok()?;
+    let graph_time = file.metadata().ok()?.modified().ok()?;
+    let neighbor = linked_memory(file, &folder, seed, candidates)?;
+
+    for note in [seed, &neighbor] {
+        let (_, filename) = note.path.rsplit_once('/')?;
+        let path = resolve_note_file(&folder, &folder.join(filename))
+            .ok()
+            .flatten()?;
+        if fs::metadata(path).ok()?.modified().ok()? > graph_time {
+            return None;
+        }
+    }
+
+    Some(neighbor)
 }
 
 fn list_saved_memories(vault: &Path) -> Result<MemoryCatalog, String> {
@@ -467,6 +506,62 @@ fn is_redirected(metadata: &fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn graphify_adds_one_linked_approved_fact_and_skips_it_after_forget() {
+        let vault = tempfile::tempdir().unwrap();
+        save_memory(
+            vault.path(),
+            "pilot",
+            "The Copper Finch pilot belongs to the Cedar team.",
+        )
+        .unwrap();
+        save_memory(
+            vault.path(),
+            "cedar-milestone",
+            "The Cedar team's milestone is Silver Pine.",
+        )
+        .unwrap();
+        save_memory(vault.path(), "other", "The billing tool is Excel.").unwrap();
+
+        let root = vault.path().join(MEMORY_FOLDER);
+        let output = root.join("graphify-out");
+        fs::create_dir(&output).unwrap();
+        fs::write(
+            output.join("graph.json"),
+            r#"{
+              "nodes":[
+                {"id":"pilot","source_file":"evr-pilot.md"},
+                {"id":"cedar","source_file":"evr-cedar-milestone.md"},
+                {"id":"foreign","source_file":"other-folder/evr-other.md"}
+              ],
+              "links":[
+                {"source":"pilot","target":"foreign","relation":"references","confidence":"EXTRACTED"},
+                {"source":"pilot","target":"cedar","relation":"references","confidence":"INFERRED"}
+              ]
+            }"#,
+        )
+        .unwrap();
+
+        let query = MemoryQuery::from_message("Who owns the Copper Finch pilot?").unwrap();
+        let selected = relevant_memories(vault.path(), &query).unwrap();
+        assert_eq!(selected.len(), 2);
+        assert_eq!(selected[0].name, "pilot");
+        assert_eq!(selected[1].name, "cedar-milestone");
+        assert!(selected[1].via_graphify.is_some());
+
+        let catalog = list_saved_memories(vault.path()).unwrap();
+        let note = catalog
+            .notes
+            .iter()
+            .find(|note| note.name == "cedar-milestone")
+            .unwrap();
+        archive_saved_memory(vault.path(), &note.name, &note.version.unwrap()).unwrap();
+
+        let selected = relevant_memories(vault.path(), &query).unwrap();
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].name, "pilot");
+    }
 
     #[test]
     fn automatic_recall_reads_corrections_and_skips_forgotten_memories() {

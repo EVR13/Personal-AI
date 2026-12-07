@@ -3,6 +3,7 @@ mod chat_control;
 mod chat_stream;
 mod connection_settings;
 mod graphify;
+mod lm_studio;
 mod memory;
 mod memory_recall;
 mod memory_suggestion;
@@ -28,6 +29,7 @@ pub fn run() {
             chat::stop_chat,
             connection_settings::load_connection_settings,
             connection_settings::save_connection_settings,
+            lm_studio::detect_loaded_models,
             response_preferences::load_response_preferences,
             response_preferences::save_response_preferences,
             obsidian_vault::load_obsidian_vault,

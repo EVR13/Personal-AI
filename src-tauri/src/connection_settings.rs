@@ -18,7 +18,7 @@ impl Default for ConnectionSettings {
 }
 
 impl ConnectionSettings {
-    fn validate(mut self) -> Result<Self, String> {
+    pub(crate) fn validate(mut self) -> Result<Self, String> {
         if self.port == 0 {
             return Err("Enter a port between 1 and 65535.".to_owned());
         }

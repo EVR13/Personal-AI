@@ -630,3 +630,33 @@ textarea::placeholder {
 #response-preferences-status {
   margin-block: 0.35rem;
 }
+
+#connection-detected {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+#connection-model-picker {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.45rem;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+#connection-detect[aria-disabled="true"] {
+  cursor: progress;
+}
+
+#connection-detect-status {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+#connection-detect-status:empty {
+  display: none;
+}

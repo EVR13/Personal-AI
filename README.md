@@ -17,7 +17,7 @@ To teach EVR a response preference, try “I prefer replies in short bullet poin
 
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.
 
-Start LM Studio’s local server and load your model. Open **Settings** in EVR to change the port or model ID under **LM Studio**. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
+Start LM Studio’s local server and load your model. In EVR, open **Settings → LM Studio**, check the port, and choose **Detect loaded models**. Pick a model and click **Save settings** to use it. You can also enter a Model ID manually. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
 
 EVR saves its connection settings in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.sqlite3`. If LM Studio requires an API token, set `EVR_LM_STUDIO_TOKEN` in the environment before starting EVR.
 

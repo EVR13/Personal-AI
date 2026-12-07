@@ -326,8 +326,22 @@
             autocomplete="off"
             required
           />
+
+          <button id="connection-detect" type="button">
+            Detect loaded models
+          </button>
+          <div id="connection-detected" hidden>
+            <label for="connection-model-picker">Loaded chat models</label>
+            <select id="connection-model-picker" disabled>
+              <option value="">Choose a loaded model</option>
+            </select>
+          </div>
+
           <button class="primary" type="submit">Save settings</button>
         </fieldset>
+
+        <p id="connection-detect-status" role="status"></p>
+
         <p id="connection-status" role="status"></p>
       </form>
 

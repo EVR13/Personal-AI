@@ -1,5 +1,6 @@
 use crate::chat_control::ActiveChat;
 use crate::chat_stream::ChatReply;
+use crate::lm_studio;
 use crate::memory::recall_memories;
 use crate::memory_suggestion::{MemorySuggestion, suggest_memory};
 use crate::response_preferences::{apply_response_preferences, load_chat_settings};
@@ -123,31 +124,19 @@ async fn stream_chat(
     let content = apply_response_preferences(content, &wording);
     let port = settings.port;
     let model = settings.model;
-    let url = format!("http://127.0.0.1:{port}/v1/chat/completions");
-
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .retry(reqwest::retry::never())
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|_| "Could not prepare the LM Studio connection.".to_owned())?;
-
-    let mut request = client.post(url).json(&serde_json::json!({
+    let request = lm_studio::request(
+        reqwest::Method::POST,
+        port,
+        "/v1/chat/completions",
+        Duration::from_secs(120),
+    )?
+    .json(&serde_json::json!({
         "model": &model,
         "messages": [{ "role": "user", "content": content }],
         "stream": true,
         "stream_options": { "include_usage": true },
         "max_tokens": 2048
     }));
-
-    if let Ok(token) = std::env::var("EVR_LM_STUDIO_TOKEN") {
-        let token = token.trim();
-        if !token.is_empty() {
-            request = request.bearer_auth(token);
-        }
-    }
 
     let response = request.send().await.map_err(|error| {
         if error.is_timeout() {
@@ -161,10 +150,7 @@ async fn stream_chat(
 
     let status = response.status();
     if status == reqwest::StatusCode::UNAUTHORIZED {
-        return Err(
-            "LM Studio requires a valid EVR_LM_STUDIO_TOKEN. Restart EVR after setting it."
-                .to_owned(),
-        );
+        return Err(lm_studio::TOKEN_ERROR.to_owned());
     }
     if !status.is_success() {
         return Err(format!(

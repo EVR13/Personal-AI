@@ -23,6 +23,7 @@
 - Added compact ICM chat directions selected locally for attachments, memories, Graphify links, and response preferences.
 - Added a per-message assessment option that uses Obsidian evidence to identify gaps and recommend a next step.
 - Added named folder routines with explicit approval, revocation, and approval status that persists across restarts.
+- Added Run for approved folder routines, with approval and folder checks before opening File Explorer.
 
 ### Changed
 

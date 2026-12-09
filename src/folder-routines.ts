@@ -127,7 +127,26 @@ export function setupFolderRoutines(): void {
         });
       });
 
-      item.append(name, target, approval, button);
+      const actions = document.createElement("div");
+      actions.className = "button-group";
+
+      if (routine.approved) {
+        const run = document.createElement("button");
+        run.type = "button";
+        run.className = "primary";
+        run.textContent = "Run";
+        run.setAttribute("aria-label", `Run ${routine.name}`);
+        run.addEventListener("click", () => {
+          void perform("Opening the saved folder…", async () => {
+            await invoke<void>("run_folder_routine", { id: routine.id });
+            return `Requested File Explorer to open ${routine.name}.`;
+          });
+        });
+        actions.append(run);
+      }
+
+      actions.append(button);
+      item.append(name, target, approval, actions);
       list.append(item);
     }
   };

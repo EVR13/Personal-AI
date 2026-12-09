@@ -1,7 +1,7 @@
 use std::path::{Component, Path, Prefix};
 use std::sync::Mutex;
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use tauri::{AppHandle, Manager, Window};
 use tauri_plugin_dialog::DialogExt;
 
@@ -108,6 +108,120 @@ fn resolve_folder(folder: &Path) -> Result<String, String> {
     Ok(path.to_owned())
 }
 
+fn run_approved(
+    connection: &mut Connection,
+    id: i64,
+    open_folder: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    // Keep the approval stable until the launch request returns.
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(database_error)?;
+
+    let routine = transaction
+        .query_row(
+            "SELECT id, name, folder, approved FROM folder_routines WHERE id = ?1",
+            [id],
+            routine_from_row,
+        )
+        .optional()
+        .map_err(database_error)?
+        .ok_or_else(|| "That routine is unavailable. Refresh saved routines.".to_owned())?;
+
+    if !routine.approved {
+        return Err("This routine needs approval. Refresh saved routines to review it.".to_owned());
+    }
+
+    let path = Path::new(&routine.folder);
+    if !path.is_absolute() {
+        return Err("The saved folder path is invalid. Teach a new routine.".to_owned());
+    }
+
+    let folder = resolve_folder(path).map_err(|_| {
+        "The saved folder is unavailable. Restore it or teach a new routine.".to_owned()
+    })?;
+    if folder != routine.folder {
+        return Err(
+            "The saved path now points to a different folder. Teach a new routine.".to_owned(),
+        );
+    }
+
+    open_folder(&folder)
+}
+
+#[cfg(windows)]
+fn open_in_explorer(folder: &str) -> Result<(), String> {
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+
+    use windows::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    use windows::Win32::System::Com::{
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+    };
+    use windows::Win32::UI::Shell::{
+        SEE_MASK_CLASSNAME, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+        ShellExecuteExW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{PCWSTR, w};
+
+    // Keep a directory handle without delete sharing during the handoff to Explorer.
+    let directory = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(folder)
+        .map_err(|error| format!("Could not access the saved folder. {error}"))?;
+    let metadata = directory
+        .metadata()
+        .map_err(|error| format!("Could not verify the saved folder. {error}"))?;
+
+    if !metadata.is_dir()
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
+        || resolve_folder(Path::new(folder))? != folder
+    {
+        return Err("The saved folder changed. Restore it or teach a new routine.".to_owned());
+    }
+
+    let wide_folder: Vec<u16> = folder.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut request = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_CLASSNAME | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+        lpVerb: w!("explore"),
+        lpFile: PCWSTR(wide_folder.as_ptr()),
+        lpClass: w!("Folder"),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+
+    // COM initialization and cleanup belong on the same worker thread.
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok() }
+        .map_err(|error| format!("Could not prepare File Explorer. {error}"))?;
+    // The folder buffer and request remain valid through the synchronous call.
+    let result = unsafe { ShellExecuteExW(&mut request) };
+    unsafe { CoUninitialize() };
+
+    result.map_err(|error| format!("File Explorer could not open the saved folder. {error}"))
+}
+
+#[cfg(not(windows))]
+fn open_in_explorer(_folder: &str) -> Result<(), String> {
+    Err("Folder routines can run on Windows.".to_owned())
+}
+
+#[tauri::command]
+pub(crate) async fn run_folder_routine(app: AppHandle, id: i64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut connection = open_database(&app)?;
+        run_approved(&mut connection, id, open_in_explorer)
+    })
+    .await
+    .map_err(|_| "Could not finish running the folder routine.".to_owned())?
+}
+
 #[tauri::command]
 pub(crate) async fn choose_routine_folder(
     app: AppHandle,
@@ -191,6 +305,71 @@ pub(crate) async fn set_folder_routine_approval(
 mod tests {
     use super::*;
     use crate::connection_settings::migrate;
+
+    #[cfg(windows)]
+    #[test]
+    fn run_uses_current_approval_and_the_exact_saved_path() {
+        let fixture = tempfile::tempdir().unwrap();
+        let folder = resolve_folder(fixture.path()).unwrap();
+        let database = fixture.path().join("settings.sqlite3");
+        let mut connection = Connection::open(&database).unwrap();
+        migrate(&mut connection).unwrap();
+
+        let saved = save_approved(&connection, "Budget review", &folder).unwrap();
+        let other = Connection::open(&database).unwrap();
+        other.busy_timeout(std::time::Duration::ZERO).unwrap();
+
+        run_approved(&mut connection, saved.id, |path| {
+            assert_eq!(path, folder.as_str());
+            let error = other
+                .execute(
+                    "UPDATE folder_routines SET approved = 0 WHERE id = ?1",
+                    [saved.id],
+                )
+                .unwrap_err();
+            assert_eq!(
+                error.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy)
+            );
+            Ok(())
+        })
+        .unwrap();
+
+        change_approval(&other, saved.id, false).unwrap();
+        assert!(
+            run_approved(&mut connection, saved.id, |_| panic!(
+                "opened a revoked routine"
+            ))
+            .is_err()
+        );
+        assert!(
+            run_approved(&mut connection, saved.id + 1, |_| panic!(
+                "opened an unknown routine"
+            ))
+            .is_err()
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn run_rejects_missing_files_and_noncanonical_targets() {
+        let fixture = tempfile::tempdir().unwrap();
+        let folder = resolve_folder(fixture.path()).unwrap();
+        let file = Path::new(&folder).join("test.txt");
+        std::fs::write(&file, "Test fixture").unwrap();
+
+        let mut connection = Connection::open_in_memory().unwrap();
+        migrate(&mut connection).unwrap();
+
+        for (name, path) in [
+            ("Missing folder", format!(r"{folder}\missing")),
+            ("Regular file", file.to_str().unwrap().to_owned()),
+            ("Changed path", format!(r"{folder}\.")),
+        ] {
+            let saved = save_approved(&connection, name, &path).unwrap();
+            assert!(run_approved(&mut connection, saved.id, |_| panic!("opened {name}")).is_err());
+        }
+    }
 
     #[test]
     fn upgrades_schema_three_and_remembers_approval_and_revocation() {

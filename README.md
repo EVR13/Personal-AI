@@ -45,7 +45,7 @@ The settings database upgrades to schema 4 while preserving the saved LM Studio 
 
 In **Settings → Folder routines**, enter a name, choose a folder, and review the full path. **Approve routine** stores the name, folder path, and approval in local settings. Saved routines appear after restart. **Revoke approval** keeps the routine visible and marks its approval as revoked. Use **Approve again** to approve that saved path explicitly. To teach a different folder, choose it and use a new routine name.
 
-This phase supports teaching and reviewing folder routines. Running an approved routine is the next checkpoint.
+Choose **Run** beside an approved routine to open its saved folder in File Explorer. EVR checks the current approval and folder location every time. If a folder moves or the saved path points somewhere else, restore the original location or teach a new routine. **Revoke approval** removes Run until you explicitly approve that saved path again.
 
 ## Project layout
 

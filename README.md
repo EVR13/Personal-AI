@@ -11,6 +11,12 @@ npm.cmd ci
 npm.cmd run tauri dev
 ```
 
+## Windows tray
+
+Closing the EVR window with **X** or **Alt+F4** keeps EVR running in the Windows system tray. Left-click the EVR icon or right-click it and choose **Open EVR** to restore the same window. If the icon is tucked away, check **Show hidden icons**.
+
+Choose **Quit EVR** from the tray menu to end the session. Save anything you want to keep before quitting. Drafts and the current chat exchange live in the running session.
+
 ## Local chat
 
 To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.

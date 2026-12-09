@@ -3,6 +3,8 @@ mod chat_control;
 mod chat_prompt;
 mod chat_stream;
 mod connection_settings;
+#[cfg(windows)]
+mod desktop_tray;
 mod folder_routines;
 mod graphify;
 mod lm_studio;
@@ -21,7 +23,17 @@ fn greet(name: &str) -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(windows)]
+    let builder = builder.setup(|app| {
+        if let Err(error) = desktop_tray::install(app) {
+            eprintln!("EVR could not set up the Windows tray. {error}");
+        }
+        Ok(())
+    });
+
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(chat_control::ActiveChat::default())

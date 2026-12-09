@@ -21,6 +21,12 @@ In an installed Windows build, open **Settings → Windows startup** and select 
 
 Windows **Settings → Apps → Startup** controls whether registered apps may launch. Turn startup off in EVR before uninstalling a test build. If the app moves to another location, turn startup off and back on from the new installation.
 
+## Windows notifications
+
+In an installed Windows build, right-click the EVR tray icon and choose **Send test notification**. Select the banner while it is visible to restore the running EVR window. If the banner has expired, use **Open EVR** from the tray.
+
+If the banner is missing, check **Windows Settings → System → Notifications** for EVR's banner setting and **Do Not Disturb**.
+
 ## Local chat
 
 To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.

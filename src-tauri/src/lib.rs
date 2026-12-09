@@ -14,6 +14,8 @@ mod memory_suggestion;
 mod obsidian_vault;
 mod response_preferences;
 mod vault_note;
+#[cfg(windows)]
+mod windows_notifications;
 mod windows_startup;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/

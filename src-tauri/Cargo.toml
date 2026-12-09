@@ -31,6 +31,7 @@ sha2 = "0.11.3"
 
 [target.'cfg(windows)'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-notification = "2.8.1"
 tauri-plugin-single-instance = "2.5.5"
 winreg = "0.56.0"
 windows = { version = "0.62.2", features = [

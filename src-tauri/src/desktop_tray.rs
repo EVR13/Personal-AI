@@ -4,8 +4,11 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
+use crate::windows_notifications;
+
 const MAIN_WINDOW: &str = "main";
 const OPEN_EVR: &str = "evr-tray-open";
+const SEND_TEST: &str = "evr-tray-test-notification";
 const QUIT_EVR: &str = "evr-tray-quit";
 
 pub(crate) fn reopen(app: &AppHandle) {
@@ -31,17 +34,37 @@ pub(crate) fn install(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         .cloned()
         .ok_or_else(|| std::io::Error::other("EVR's window icon is unavailable."))?;
 
+    let test_available = if tauri::is_dev() {
+        false
+    } else {
+        match windows_notifications::register_activation(app.handle()) {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("EVR could not register notification clicks. {error}");
+                false
+            }
+        }
+    };
+
     let open = MenuItem::with_id(app, OPEN_EVR, "Open EVR", true, None::<&str>)?;
+    let test = MenuItem::with_id(
+        app,
+        SEND_TEST,
+        "Send test notification",
+        test_available,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, QUIT_EVR, "Quit EVR", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &test, &quit])?;
 
     TrayIconBuilder::with_id("evr-tray")
         .icon(icon)
         .tooltip("EVR")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
+        .on_menu_event(move |app, event| match event.id().as_ref() {
             OPEN_EVR => reopen(app),
+            SEND_TEST if test_available => windows_notifications::send_test(app),
             QUIT_EVR => app.exit(0),
             _ => {}
         })

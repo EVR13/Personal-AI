@@ -1,0 +1,45 @@
+use tauri::AppHandle;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_notification::NotificationExt;
+
+use crate::desktop_tray;
+
+const TEST_NOTIFICATION_ID: i32 = 1;
+
+pub(crate) fn register_activation(app: &AppHandle) -> tauri_plugin_notification::Result<()> {
+    let handle = app.clone();
+
+    app.notification().on_action(move |action| {
+        if action.action_id() != "tap"
+            || action.notification().map(|notice| notice.id()) != Some(TEST_NOTIFICATION_ID)
+        {
+            return;
+        }
+
+        let handle_to_open = handle.clone();
+        if let Err(error) = handle.run_on_main_thread(move || desktop_tray::reopen(&handle_to_open))
+        {
+            eprintln!("EVR could not reopen from the notification. {error}");
+        }
+    })
+}
+
+pub(crate) fn send_test(app: &AppHandle) {
+    let result = app
+        .notification()
+        .builder()
+        .id(TEST_NOTIFICATION_ID)
+        .title("EVR test notification")
+        .body("Select this banner to reopen EVR.")
+        .show();
+
+    if let Err(error) = result {
+        app.dialog()
+            .message(format!(
+                "EVR could not request the test notification. {error}"
+            ))
+            .title("EVR notifications")
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
+    }
+}

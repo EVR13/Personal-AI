@@ -144,14 +144,16 @@ mod platform {
             builder
         } else {
             let open_requested = Arc::clone(&open_requested);
-            builder.plugin(tauri_plugin_single_instance::init(
-                move |app, args, _cwd| {
-                    if !sign_in_launch(args) {
-                        open_requested.store(true, Ordering::Relaxed);
-                        desktop_tray::reopen(app);
-                    }
-                },
-            ))
+            builder
+                .plugin(tauri_plugin_single_instance::init(
+                    move |app, args, _cwd| {
+                        if !sign_in_launch(args) {
+                            open_requested.store(true, Ordering::Relaxed);
+                            desktop_tray::reopen(app);
+                        }
+                    },
+                ))
+                .plugin(tauri_plugin_notification::init())
         };
 
         let builder = builder.setup(move |app| {

@@ -3,6 +3,7 @@ mod chat_control;
 mod chat_prompt;
 mod chat_stream;
 mod connection_settings;
+mod folder_routines;
 mod graphify;
 mod lm_studio;
 mod memory;
@@ -24,12 +25,17 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(chat_control::ActiveChat::default())
+        .manage(folder_routines::RoutineDraft::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             chat::send_chat,
             chat::stop_chat,
             connection_settings::load_connection_settings,
             connection_settings::save_connection_settings,
+            folder_routines::choose_routine_folder,
+            folder_routines::approve_folder_routine,
+            folder_routines::load_folder_routines,
+            folder_routines::set_folder_routine_approval,
             lm_studio::detect_loaded_models,
             response_preferences::load_response_preferences,
             response_preferences::save_response_preferences,

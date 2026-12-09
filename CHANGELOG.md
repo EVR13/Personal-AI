@@ -22,6 +22,7 @@
 - Added a picker for loaded LM Studio chat models in Settings.
 - Added compact ICM chat directions selected locally for attachments, memories, Graphify links, and response preferences.
 - Added a per-message assessment option that uses Obsidian evidence to identify gaps and recommend a next step.
+- Added named folder routines with explicit approval, revocation, and approval status that persists across restarts.
 
 ### Changed
 

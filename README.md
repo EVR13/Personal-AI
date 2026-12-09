@@ -39,7 +39,13 @@ After a regular chat, EVR may suggest one short preference, tool choice, or rout
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
 
-The settings database upgrades to schema 3 while preserving the saved LM Studio connection and vault selection. Keep the verified pre-upgrade backup for downgrade testing with older builds. Response preferences are stored in the settings database.
+The settings database upgrades to schema 4 while preserving the saved LM Studio connection, vault selection, and response preferences. Keep a verified pre-upgrade copy of `evr-settings.sqlite3` for downgrade testing. Phase 4A expects schema 3, so use a copy of that backup in an isolated downgrade test.
+
+## Folder routines
+
+In **Settings → Folder routines**, enter a name, choose a folder, and review the full path. **Approve routine** stores the name, folder path, and approval in local settings. Saved routines appear after restart. **Revoke approval** keeps the routine visible and marks its approval as revoked. Use **Approve again** to approve that saved path explicitly. To teach a different folder, choose it and use a new routine name.
+
+This phase supports teaching and reviewing folder routines. Running an approved routine is the next checkpoint.
 
 ## Project layout
 

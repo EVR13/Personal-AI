@@ -40,7 +40,7 @@ pub(crate) fn database_error(error: rusqlite::Error) -> String {
     format!("Could not access EVR settings. {error}")
 }
 
-fn migrate(connection: &mut Connection) -> Result<(), String> {
+pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
@@ -48,7 +48,7 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(database_error)?;
 
-    if !(0..=3).contains(&version) {
+    if !(0..=4).contains(&version) {
         return Err(format!(
             "EVR cannot open settings with database version {version}."
         ));
@@ -86,6 +86,21 @@ fn migrate(connection: &mut Connection) -> Result<(), String> {
                     wording TEXT NOT NULL
                 );
                 PRAGMA user_version = 3;",
+            )
+            .map_err(database_error)?;
+    }
+
+    if version < 4 {
+        transaction
+            .execute_batch(
+                "CREATE TABLE folder_routines (
+                    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 9007199254740991),
+                    name TEXT NOT NULL,
+                    name_key TEXT NOT NULL UNIQUE,
+                    folder TEXT NOT NULL,
+                    approved INTEGER NOT NULL CHECK (approved IN (0, 1))
+                );
+                PRAGMA user_version = 4;",
             )
             .map_err(database_error)?;
     }
@@ -228,7 +243,7 @@ mod tests {
         let version: i32 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
         let vault_count: i64 = connection
             .query_row("SELECT COUNT(*) FROM obsidian_vault", [], |row| row.get(0))
             .unwrap();

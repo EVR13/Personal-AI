@@ -393,6 +393,30 @@
         </div>
         <p id="vault-status" role="status"></p>
       </section>
+
+      <section id="routine-settings" aria-labelledby="routine-title">
+        <h3 id="routine-title" class="settings-section-title">
+          Folder routines
+        </h3>
+        <fieldset id="routine-fields" aria-labelledby="routine-title" disabled>
+          <label for="routine-name">Routine name</label>
+          <input id="routine-name" type="text" maxlength="60" required />
+          <p id="routine-folder" class="composer-hint">
+            Choose a folder to open in File Explorer.
+          </p>
+          <div class="button-group">
+            <button id="routine-choose" type="button">Choose folder</button>
+            <button id="routine-approve" class="primary" type="button" disabled>
+              Approve routine
+            </button>
+          </div>
+          <ul id="routine-list" aria-label="Saved folder routines"></ul>
+          <button id="routine-refresh" type="button">
+            Refresh saved routines
+          </button>
+        </fieldset>
+        <p id="routine-status" role="status"></p>
+      </section>
     </dialog>
   </body>
 </html>

@@ -27,6 +27,8 @@ export function setupChat(
 
   const noteInput = document.querySelector<HTMLInputElement>("#chat-note");
 
+  const assessInput = document.querySelector<HTMLInputElement>("#chat-assess");
+
   const attachment =
     document.querySelector<HTMLDetailsElement>("#chat-attachment");
   const attachmentLabel = document.querySelector<HTMLSpanElement>(
@@ -53,6 +55,7 @@ export function setupChat(
     !form ||
     !messageInput ||
     !noteInput ||
+    !assessInput ||
     !attachment ||
     !attachmentLabel ||
     !clearNote ||
@@ -163,6 +166,8 @@ export function setupChat(
     suggestions.clear();
 
     const notePath = noteInput.value.trim() || null;
+    const assessTask = assessInput.checked;
+    assessInput.disabled = true;
     sendButton.disabled = true;
     setConnectionBusy(true);
 
@@ -178,9 +183,11 @@ export function setupChat(
     source.hidden = true;
     source.textContent = "";
     transcript.scrollTop = 0;
-    status.textContent = notePath
-      ? "Preparing a reply with the Obsidian note…"
-      : "Waiting for LM Studio…";
+    status.textContent = assessTask
+      ? "Preparing an assessment from your notes…"
+      : notePath
+        ? "Preparing a reply with the Obsidian note…"
+        : "Waiting for LM Studio…";
 
     let acceptingChunks = true;
 
@@ -208,6 +215,7 @@ export function setupChat(
       const completedReply = await invoke<ChatReply | null>("send_chat", {
         message,
         notePath,
+        assessTask,
         onEvent,
       });
 
@@ -235,6 +243,7 @@ export function setupChat(
       answer.hidden = false;
       messageInput.value = "";
       noteInput.value = "";
+      assessInput.checked = false;
       attachment.open = false;
       updateAttachment();
       const usage = completedReply.usage;
@@ -259,6 +268,7 @@ export function setupChat(
 
       messageInput.readOnly = false;
       noteInput.readOnly = false;
+      assessInput.disabled = false;
       setChatBusy(false);
       updateAttachment();
       if (document.activeElement === document.body) {

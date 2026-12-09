@@ -23,6 +23,8 @@ EVR saves its connection settings in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.
 
 EVR uses short ICM-style directions from `src-tauri/context` when an attachment, recalled memory, Graphify link, or approved response preference applies. Rust selects the directions and sends one LM Studio request. Plain chat without preferences or evidence sends the original message. Compare input tokens using the same model, prompt, notes, and preferences to measure the effect of changes to these directions.
 
+In Chat, select **Assess with notes** to ask EVR what the evidence supports, what is missing, and what to do next. EVR uses the attached note when present, or recalls relevant approved memories. If EVR finds no relevant notes, attach one and retry. A successful assessment clears the checkbox. Stop and errors preserve it with the draft.
+
 ## Obsidian vault
 
 Open **Settings** and use **Choose vault folder** under **Obsidian vault**. Select the root folder of your vault. EVR stores the selected path in its local settings database. **Disconnect vault** clears the saved path and leaves your vault files in place. To reference a note, enter its vault-relative Markdown path in the composer. EVR includes up to 4 KiB of text from the beginning of that note and shows its path on the completed reply.

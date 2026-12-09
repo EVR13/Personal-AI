@@ -5,6 +5,7 @@ const ATTACHED_NOTE: &str = include_str!("../context/01-attached-note/CONTEXT.md
 const SAVED_MEMORIES: &str = include_str!("../context/02-saved-memories/CONTEXT.md");
 const GRAPHIFY_LINKS: &str = include_str!("../context/03-graphify-links/CONTEXT.md");
 const RESPONSE_PREFERENCES: &str = include_str!("../context/04-response-preferences/CONTEXT.md");
+const TASK_ASSESSMENT: &str = include_str!("../context/05-task-assessment/CONTEXT.md");
 
 pub(crate) enum ReplyContext<'a> {
     Plain,
@@ -13,7 +14,34 @@ pub(crate) enum ReplyContext<'a> {
 }
 
 pub(crate) fn render_prompt(message: &str, wording: &str, context: ReplyContext<'_>) -> String {
+    render_reply(message, wording, context, false)
+}
+
+pub(crate) fn render_assessment_prompt(
+    message: &str,
+    wording: &str,
+    context: ReplyContext<'_>,
+) -> Result<String, String> {
+    if matches!(&context, ReplyContext::Plain | ReplyContext::Recalled([])) {
+        return Err(
+            "No relevant notes found. Attach an Obsidian note to assess this task.".to_owned(),
+        );
+    }
+
+    Ok(render_reply(message, wording, context, true))
+}
+
+fn render_reply(
+    message: &str,
+    wording: &str,
+    context: ReplyContext<'_>,
+    assess_task: bool,
+) -> String {
     let mut sections = Vec::new();
+
+    if assess_task {
+        sections.push(TASK_ASSESSMENT.trim().to_owned());
+    }
 
     if !wording.is_empty() {
         sections.push(RESPONSE_PREFERENCES.trim().to_owned());
@@ -29,7 +57,9 @@ pub(crate) fn render_prompt(message: &str, wording: &str, context: ReplyContext<
             Some(format!("Note: {data}"))
         }
         ReplyContext::Recalled(memories) if !memories.is_empty() => {
-            sections.push(SAVED_MEMORIES.trim().to_owned());
+            if !assess_task {
+                sections.push(SAVED_MEMORIES.trim().to_owned());
+            }
             if memories.iter().any(|note| note.via_graphify.is_some()) {
                 sections.push(GRAPHIFY_LINKS.trim().to_owned());
             }
@@ -151,12 +181,42 @@ mod tests {
     }
 
     #[test]
+    fn assessment_requires_note_evidence() {
+        for context in [ReplyContext::Plain, ReplyContext::Recalled(&[])] {
+            assert_eq!(
+                render_assessment_prompt("Assess the pilot.", "", context).unwrap_err(),
+                "No relevant notes found. Attach an Obsidian note to assess this task."
+            );
+        }
+    }
+
+    #[test]
+    fn assessment_requests_a_next_step_from_recalled_evidence() {
+        let memories = [MemoryReference {
+            name: "silver-pine-pilot".to_owned(),
+            path: "EVR Memory/evr-silver-pine-pilot.md".to_owned(),
+            fact: "QA sign-off for the Silver Pine pilot is pending.".to_owned(),
+            via_graphify: None,
+        }];
+        let message = "Is the Silver Pine pilot ready to ship?";
+        let prompt =
+            render_assessment_prompt(message, "", ReplyContext::Recalled(&memories)).unwrap();
+
+        assert_eq!(prompt.matches(TASK_ASSESSMENT.trim()).count(), 1);
+        assert!(prompt.contains("EVR Memory/evr-silver-pine-pilot.md"));
+        assert!(prompt.contains("QA sign-off for the Silver Pine pilot is pending."));
+        assert!(!prompt.contains(SAVED_MEMORIES.trim()));
+        assert!(prompt.ends_with(message));
+    }
+
+    #[test]
     fn each_embedded_direction_fits_the_byte_budget() {
         for file in [
             ATTACHED_NOTE,
             SAVED_MEMORIES,
             GRAPHIFY_LINKS,
             RESPONSE_PREFERENCES,
+            TASK_ASSESSMENT,
         ] {
             let directions = file.trim();
             assert!(!directions.is_empty());

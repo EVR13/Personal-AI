@@ -1,5 +1,5 @@
 use crate::chat_control::ActiveChat;
-use crate::chat_prompt::{ReplyContext, render_prompt};
+use crate::chat_prompt::{ReplyContext, render_assessment_prompt, render_prompt};
 use crate::chat_stream::ChatReply;
 use crate::lm_studio;
 use crate::memory::recall_memories;
@@ -37,6 +37,7 @@ pub async fn send_chat(
     app: tauri::AppHandle,
     message: String,
     note_path: Option<String>,
+    assess_task: Option<bool>,
     on_event: tauri::ipc::Channel<ChatEvent>,
     active_chat: tauri::State<'_, ActiveChat>,
 ) -> Result<Option<ChatCompletion>, String> {
@@ -58,7 +59,7 @@ pub async fn send_chat(
         result = cancelled => result
             .map(|()| None)
             .map_err(|_| "EVR lost track of the active reply.".to_owned()),
-        result = stream_chat(app, message, note_path, &on_event) => result.map(Some),
+        result = stream_chat(app, message, note_path, assess_task.unwrap_or_default(), &on_event) => result.map(Some),
     }
 }
 
@@ -74,6 +75,7 @@ async fn stream_chat(
     app: tauri::AppHandle,
     message: &str,
     note_path: Option<String>,
+    assess_task: bool,
     on_event: &tauri::ipc::Channel<ChatEvent>,
 ) -> Result<ChatCompletion, String> {
     let (excerpt, memories) = if let Some(path) = note_path {
@@ -82,12 +84,13 @@ async fn stream_chat(
             Vec::new(),
         )
     } else {
-        (
-            None,
-            recall_memories(app.clone(), message)
-                .await
-                .unwrap_or_default(),
-        )
+        let recalled = recall_memories(app.clone(), message).await;
+        let memories = if assess_task {
+            recalled?
+        } else {
+            recalled.unwrap_or_default()
+        };
+        (None, memories)
     };
 
     let (settings, wording) = load_chat_settings(app).await?;
@@ -96,7 +99,11 @@ async fn stream_chat(
         None if !memories.is_empty() => ReplyContext::Recalled(&memories),
         None => ReplyContext::Plain,
     };
-    let content = render_prompt(message, &wording, context);
+    let content = if assess_task {
+        render_assessment_prompt(message, &wording, context)?
+    } else {
+        render_prompt(message, &wording, context)
+    };
     let source = excerpt.map(|note| note.source);
     let memory_sources = memories
         .into_iter()
@@ -150,7 +157,7 @@ async fn stream_chat(
     })
     .await?;
 
-    let memory_suggestion = if source.is_none() {
+    let memory_suggestion = if !assess_task && source.is_none() {
         suggest_memory(message)
     } else {
         None

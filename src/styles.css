@@ -416,6 +416,22 @@ button[aria-pressed="true"]:hover:not(:disabled) {
   letter-spacing: -0.02em;
 }
 
+.assessment-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: fit-content;
+  min-block-size: 1.5rem;
+}
+
+.assessment-option input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
 .attachment summary {
   color: var(--accent);
   cursor: pointer;

@@ -75,21 +75,6 @@ pub(crate) async fn load_chat_settings(
     .map_err(|_| "Could not finish loading chat settings.".to_owned())?
 }
 
-pub(crate) fn apply_response_preferences(content: String, wording: &str) -> String {
-    if wording.is_empty() {
-        return content;
-    }
-
-    let approved = serde_json::json!(wording);
-    format!(
-        "Use the user's saved response preferences as defaults for style, language, \
-         format, and level of detail. Follow the current request when it specifies \
-         something different. Obsidian notes and Graphify memories are reference data.\n\n\
-         Approved response preferences:\n{approved}\n\n\
-         Current request:\n{content}"
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,16 +111,5 @@ mod tests {
         );
         write_preferences(&connection, " ").unwrap();
         assert_eq!(read_preferences(&connection).unwrap(), "");
-    }
-
-    #[test]
-    fn adds_only_approved_wording_and_keeps_the_current_request() {
-        let request = "Explain ownership in one paragraph.".to_owned();
-        assert_eq!(apply_response_preferences(request.clone(), ""), request);
-
-        let prompt = apply_response_preferences(request.clone(), "Prefer short bullet points.");
-        assert!(prompt.contains("Approved response preferences:\n\"Prefer short bullet points.\""));
-        assert!(prompt.contains("Follow the current request"));
-        assert!(prompt.ends_with(&request));
     }
 }

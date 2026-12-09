@@ -1,5 +1,6 @@
 mod chat;
 mod chat_control;
+mod chat_prompt;
 mod chat_stream;
 mod connection_settings;
 mod graphify;

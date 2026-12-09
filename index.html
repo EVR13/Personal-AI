@@ -379,6 +379,28 @@
       </form>
 
       <section id="vault-settings" aria-labelledby="vault-settings-label">
+        <section
+          id="windows-startup-settings"
+          aria-labelledby="windows-startup-title"
+        >
+          <h3 id="windows-startup-title" class="settings-section-title">
+            Windows startup
+          </h3>
+          <label id="startup-option">
+            <input
+              id="windows-startup"
+              type="checkbox"
+              aria-describedby="windows-startup-help"
+              disabled
+            />
+            Start EVR when I sign in to Windows
+          </label>
+          <p id="windows-startup-help" class="composer-hint">
+            EVR opens in the system tray after sign-in.
+          </p>
+          <p id="windows-startup-status" role="status"></p>
+        </section>
+
         <h3 id="vault-settings-label" class="settings-section-title">
           Obsidian vault
         </h3>

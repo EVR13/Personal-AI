@@ -318,6 +318,7 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
+#windows-startup-settings,
 #vault-settings,
 #memory-form {
   margin-block-start: 0.75rem;
@@ -448,7 +449,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
   letter-spacing: -0.02em;
 }
 
-.assessment-option {
+.assessment-option,
+#startup-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -456,7 +458,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
   min-block-size: 1.5rem;
 }
 
-.assessment-option input {
+.assessment-option input,
+#startup-option input {
   inline-size: 1rem;
   block-size: 1rem;
   margin: 0;

@@ -8,7 +8,7 @@ const MAIN_WINDOW: &str = "main";
 const OPEN_EVR: &str = "evr-tray-open";
 const QUIT_EVR: &str = "evr-tray-quit";
 
-fn reopen(app: &AppHandle) {
+pub(crate) fn reopen(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };

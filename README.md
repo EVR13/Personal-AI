@@ -17,6 +17,10 @@ Closing the EVR window with **X** or **Alt+F4** keeps EVR running in the Windows
 
 Choose **Quit EVR** from the tray menu to end the session. Save anything you want to keep before quitting. Drafts and the current chat exchange live in the running session.
 
+In an installed Windows build, open **Settings → Windows startup** and select **Start EVR when I sign in to Windows**. This registers EVR for the current Windows account. EVR starts in the tray after sign-in. Opening the installed app again restores the running window.
+
+Windows **Settings → Apps → Startup** controls whether registered apps may launch. Turn startup off in EVR before uninstalling a test build. If the app moves to another location, turn startup off and back on from the new installation.
+
 ## Local chat
 
 To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.

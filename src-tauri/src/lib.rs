@@ -14,6 +14,7 @@ mod memory_suggestion;
 mod obsidian_vault;
 mod response_preferences;
 mod vault_note;
+mod windows_startup;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -24,14 +25,10 @@ fn greet(name: &str) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    let context = tauri::generate_context!();
 
     #[cfg(windows)]
-    let builder = builder.setup(|app| {
-        if let Err(error) = desktop_tray::install(app) {
-            eprintln!("EVR could not set up the Windows tray. {error}");
-        }
-        Ok(())
-    });
+    let (builder, context) = windows_startup::configure(builder, context);
 
     builder
         .plugin(tauri_plugin_opener::init())
@@ -40,6 +37,8 @@ pub fn run() {
         .manage(folder_routines::RoutineDraft::default())
         .invoke_handler(tauri::generate_handler![
             greet,
+            windows_startup::load_windows_startup,
+            windows_startup::set_windows_startup,
             chat::send_chat,
             chat::stop_chat,
             connection_settings::load_connection_settings,
@@ -61,6 +60,6 @@ pub fn run() {
             memory::correct_memory,
             memory::forget_memory
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

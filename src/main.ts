@@ -3,6 +3,7 @@ import { setupChat } from "./chat";
 import { setupFolderRoutines } from "./folder-routines";
 import { setupMemorySuggestions } from "./memory-suggestions";
 import { setupResponsePreferences } from "./response-preferences";
+import { setupStartupSettings } from "./startup-settings";
 import { setupVaultSettings } from "./vault-settings";
 import { setupWorkspace } from "./workspace";
 
@@ -25,6 +26,7 @@ async function showAppVersion(): Promise<void> {
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
   const workspace = setupWorkspace();
+  setupStartupSettings();
   setupFolderRoutines();
   const reviewPreferences = setupResponsePreferences();
   const suggestions = setupMemorySuggestions(

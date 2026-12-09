@@ -39,13 +39,15 @@ After a regular chat, EVR may suggest one short preference, tool choice, or rout
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
 
-The settings database upgrades to schema 4 while preserving the saved LM Studio connection, vault selection, and response preferences. Keep a verified pre-upgrade copy of `evr-settings.sqlite3` for downgrade testing. Phase 4A expects schema 3, so use a copy of that backup in an isolated downgrade test.
+The settings database upgrades to schema 5 while preserving the saved LM Studio connection, vault selection, response preferences, and folder routines. Keep a verified pre-upgrade copy of `evr-settings.sqlite3` for downgrade testing. Phase 4B.2 expects schema 4, so use a copy of that backup in an isolated downgrade test.
 
 ## Folder routines
 
 In **Settings → Folder routines**, enter a name, choose a folder, and review the full path. **Approve routine** stores the name, folder path, and approval in local settings. Saved routines appear after restart. **Revoke approval** keeps the routine visible and marks its approval as revoked. Use **Approve again** to approve that saved path explicitly. To teach a different folder, choose it and use a new routine name.
 
 Choose **Run** beside an approved routine to open its saved folder in File Explorer. EVR checks the current approval and folder location every time. If a folder moves or the saved path points somewhere else, restore the original location or teach a new routine. **Revoke approval** removes Run until you explicitly approve that saved path again.
+
+Use **Add checklist** or **Replace checklist** to choose a Markdown note from the connected Obsidian vault. Review the full folder and note paths in the confirmation and choose **Approve checklist**. Obsidian must already know the vault. **Run** verifies both locations, then requests the folder in File Explorer and the checklist in a new Obsidian tab. If the vault is disconnected or the note is missing, EVR stops before requesting either app. Editing the checklist contents keeps the path approval. Replacing the checklist path requires a new confirmation.
 
 ## Project layout
 

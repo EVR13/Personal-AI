@@ -37,6 +37,7 @@ pub fn run() {
             folder_routines::load_folder_routines,
             folder_routines::set_folder_routine_approval,
             folder_routines::run_folder_routine,
+            folder_routines::choose_routine_checklist,
             lm_studio::detect_loaded_models,
             response_preferences::load_response_preferences,
             response_preferences::save_response_preferences,

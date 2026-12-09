@@ -1,6 +1,6 @@
 use std::fs::{File, canonicalize};
 use std::io::Read;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use tauri::AppHandle;
 
@@ -86,7 +86,7 @@ fn validate_relative_path(input: &str) -> Result<&Path, String> {
     Ok(relative)
 }
 
-fn read_note(vault: &Path, input: &str) -> Result<NoteExcerpt, String> {
+pub(crate) fn resolve_note_path(vault: &Path, input: &str) -> Result<(PathBuf, String), String> {
     let relative = validate_relative_path(input)?;
     let root = canonicalize(vault)
         .map_err(|_| "The selected vault is unavailable. Check Settings.".to_owned())?;
@@ -108,12 +108,18 @@ fn read_note(vault: &Path, input: &str) -> Result<NoteExcerpt, String> {
         return Err("Choose a Markdown file inside the selected vault.".to_owned());
     }
 
+    let source_path = source.to_string_lossy().replace('\\', "/");
+    Ok((resolved, source_path))
+}
+
+fn read_note(vault: &Path, input: &str) -> Result<NoteExcerpt, String> {
+    let (resolved, source_path) = resolve_note_path(vault, input)?;
     let file = File::open(&resolved).map_err(|_| "Could not open the Obsidian note.".to_owned())?;
     let (text, truncated) = read_note_text(file)?;
 
     Ok(NoteExcerpt {
         source: VaultSource {
-            path: source.to_string_lossy().replace('\\', "/"),
+            path: source_path,
             truncated,
         },
         text,

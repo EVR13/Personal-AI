@@ -24,6 +24,7 @@
 - Added a per-message assessment option that uses Obsidian evidence to identify gaps and recommend a next step.
 - Added named folder routines with explicit approval, revocation, and approval status that persists across restarts.
 - Added Run for approved folder routines, with approval and folder checks before opening File Explorer.
+- Added an optional approved Obsidian checklist step that opens alongside the saved folder in one routine.
 
 ### Changed
 

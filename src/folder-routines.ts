@@ -5,6 +5,8 @@ type FolderRoutine = {
   name: string;
   folder: string;
   approved: boolean;
+  checklist: { vault: string; path: string } | null;
+  revision: number;
 };
 
 export function setupFolderRoutines(): void {
@@ -116,6 +118,7 @@ export function setupFolderRoutines(): void {
             "set_folder_routine_approval",
             {
               id: routine.id,
+              revision: routine.revision,
               approved: !routine.approved,
             },
           );
@@ -138,15 +141,58 @@ export function setupFolderRoutines(): void {
         run.setAttribute("aria-label", `Run ${routine.name}`);
         run.addEventListener("click", () => {
           void perform("Opening the saved folder…", async () => {
-            await invoke<void>("run_folder_routine", { id: routine.id });
-            return `Requested File Explorer to open ${routine.name}.`;
+            await invoke<void>("run_folder_routine", {
+              id: routine.id,
+              revision: routine.revision,
+            });
+            return routine.checklist
+              ? `Requested the folder and Obsidian checklist for ${routine.name}.`
+              : `Requested File Explorer to open ${routine.name}.`;
           });
         });
         actions.append(run);
       }
 
-      actions.append(button);
-      item.append(name, target, approval, actions);
+      const chooseChecklist = document.createElement("button");
+      chooseChecklist.type = "button";
+      chooseChecklist.textContent = routine.checklist
+        ? "Replace checklist"
+        : "Add checklist";
+      chooseChecklist.setAttribute(
+        "aria-label",
+        `${chooseChecklist.textContent} for ${routine.name}`,
+      );
+      chooseChecklist.addEventListener("click", () => {
+        void perform("Choose and review the Obsidian checklist…", async () => {
+          const updated = await invoke<FolderRoutine | null>(
+            "choose_routine_checklist",
+            {
+              id: routine.id,
+              revision: routine.revision,
+            },
+          );
+          if (updated === null) {
+            return "Checklist selection canceled.";
+          }
+
+          routines = routines.map((saved) =>
+            saved.id === updated.id ? updated : saved,
+          );
+          renderRoutines();
+          return updated.approved
+            ? "Checklist approved and saved."
+            : "Checklist saved. Approve the routine again to run it.";
+        });
+      });
+
+      actions.append(chooseChecklist, button);
+      item.append(name, target);
+      if (routine.checklist) {
+        const checklist = document.createElement("p");
+        checklist.textContent = `Open in Obsidian: ${routine.checklist.path} · Vault: ${routine.checklist.vault}`;
+        item.append(checklist);
+      }
+      item.append(approval, actions);
       list.append(item);
     }
   };

@@ -48,7 +48,7 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(database_error)?;
 
-    if !(0..=4).contains(&version) {
+    if !(0..=5).contains(&version) {
         return Err(format!(
             "EVR cannot open settings with database version {version}."
         ));
@@ -101,6 +101,19 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
                     approved INTEGER NOT NULL CHECK (approved IN (0, 1))
                 );
                 PRAGMA user_version = 4;",
+            )
+            .map_err(database_error)?;
+    }
+
+    if version < 5 {
+        transaction
+            .execute_batch(
+                "ALTER TABLE folder_routines ADD COLUMN checklist_vault TEXT;
+                 ALTER TABLE folder_routines ADD COLUMN checklist_path TEXT
+                    CHECK ((checklist_vault IS NULL) = (checklist_path IS NULL));
+                 ALTER TABLE folder_routines ADD COLUMN revision INTEGER NOT NULL DEFAULT 0
+                    CHECK (revision BETWEEN 0 AND 9007199254740991);
+                 PRAGMA user_version = 5;",
             )
             .map_err(database_error)?;
     }
@@ -243,7 +256,7 @@ mod tests {
         let version: i32 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
         let vault_count: i64 = connection
             .query_row("SELECT COUNT(*) FROM obsidian_vault", [], |row| row.get(0))
             .unwrap();

@@ -51,7 +51,7 @@ mod platform {
     };
 
     use super::StartupRegistration;
-    use crate::desktop_tray;
+    use crate::{app_activity, desktop_tray};
 
     const STARTUP_FLAG: &str = "--evr-startup";
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -157,6 +157,7 @@ mod platform {
         };
 
         let builder = builder.setup(move |app| {
+            app_activity::start_sampler(app.handle());
             let tray_ready = match desktop_tray::install(app) {
                 Ok(()) => true,
                 Err(error) => {

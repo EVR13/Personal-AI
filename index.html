@@ -400,6 +400,42 @@
         <p id="windows-startup-status" role="status"></p>
       </section>
 
+      <section id="app-activity-settings" aria-labelledby="app-activity-title">
+        <h3 id="app-activity-title" class="settings-section-title">
+          Foreground activity
+        </h3>
+        <p id="app-activity-help" class="composer-hint">
+          EVR keeps app names and approximate foreground time for this session,
+          including while it is in the tray.
+        </p>
+        <div class="button-group">
+          <button
+            id="app-activity-toggle"
+            type="button"
+            aria-describedby="app-activity-help"
+            disabled
+          >
+            Start tracking
+          </button>
+          <button id="app-activity-refresh" type="button">
+            Refresh totals
+          </button>
+        </div>
+        <p id="app-activity-status" role="status"></p>
+        <table
+          id="app-activity-totals"
+          aria-label="Foreground app totals for this session"
+        >
+          <thead>
+            <tr>
+              <th scope="col">App</th>
+              <th scope="col">Approximate time</th>
+            </tr>
+          </thead>
+          <tbody id="app-activity-rows"></tbody>
+        </table>
+      </section>
+
       <section id="vault-settings" aria-labelledby="vault-settings-label">
         <h3 id="vault-settings-label" class="settings-section-title">
           Obsidian vault

@@ -28,6 +28,7 @@
 - Added a Windows tray icon that keeps EVR running when its window is closed, with Open EVR and Quit EVR actions.
 - Added opt-in Windows sign-in startup in the tray and reused the running window on manual launches of the installed app.
 - Added a Windows tray notification test that restores the running EVR window when its banner is selected.
+- Added opt-in foreground app totals for the current EVR session, with pause controls in Settings and the tray.
 
 ### Changed
 

@@ -4,11 +4,12 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-use crate::windows_notifications;
+use crate::{app_activity, windows_notifications};
 
 const MAIN_WINDOW: &str = "main";
 const OPEN_EVR: &str = "evr-tray-open";
 const SEND_TEST: &str = "evr-tray-test-notification";
+const PAUSE_ACTIVITY: &str = "evr-tray-pause-app-activity";
 const QUIT_EVR: &str = "evr-tray-quit";
 
 pub(crate) fn reopen(app: &AppHandle) {
@@ -54,8 +55,15 @@ pub(crate) fn install(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         test_available,
         None::<&str>,
     )?;
+    let pause = MenuItem::with_id(
+        app,
+        PAUSE_ACTIVITY,
+        "Pause app tracking",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, QUIT_EVR, "Quit EVR", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &test, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &test, &pause, &quit])?;
 
     TrayIconBuilder::with_id("evr-tray")
         .icon(icon)
@@ -65,6 +73,7 @@ pub(crate) fn install(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             OPEN_EVR => reopen(app),
             SEND_TEST if test_available => windows_notifications::send_test(app),
+            PAUSE_ACTIVITY => app_activity::pause_from_tray(app),
             QUIT_EVR => app.exit(0),
             _ => {}
         })

@@ -27,6 +27,14 @@ In an installed Windows build, right-click the EVR tray icon and choose **Send t
 
 If the banner is missing, check **Windows Settings → System → Notifications** for EVR's banner setting and **Do Not Disturb**.
 
+## Foreground app totals
+
+Open **Settings → Foreground activity** and choose **Start tracking** to collect executable names and approximate foreground time. EVR keeps tracking while its window is in the tray. Use **Refresh totals** to see the latest session totals.
+
+Choose **Pause tracking** in Settings or **Pause app tracking** from the tray to freeze the totals. **Resume tracking** starts sampling again from that point. **Quit EVR** ends the session and clears its totals. Each launch starts with tracking off, including a launch at Windows sign-in.
+
+Totals estimate how long an app stays in the foreground between samples. Brief visits can be missed, and time can count while a selected app is idle.
+
 ## Local chat
 
 To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.

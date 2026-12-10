@@ -1,4 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { setupAppActivitySettings } from "./app-activity-settings";
 import { setupChat } from "./chat";
 import { setupFolderRoutines } from "./folder-routines";
 import { setupMemorySuggestions } from "./memory-suggestions";
@@ -27,6 +28,7 @@ window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
   const workspace = setupWorkspace();
   setupStartupSettings();
+  setupAppActivitySettings();
   setupFolderRoutines();
   const reviewPreferences = setupResponsePreferences();
   const suggestions = setupMemorySuggestions(

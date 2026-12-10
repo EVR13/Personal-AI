@@ -318,11 +318,38 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
+#app-activity-settings,
 #windows-startup-settings,
 #vault-settings,
 #memory-form {
   margin-block-start: 0.75rem;
   border-block-start: 1px solid var(--line);
+}
+
+#app-activity-help,
+#app-activity-status {
+  margin-block: 0.5rem;
+}
+
+#app-activity-totals {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+#app-activity-totals :is(th, td) {
+  padding: 0.35rem 0.25rem;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#app-activity-totals th[scope="row"] {
+  font-weight: 400;
+}
+
+#app-activity-totals :is(th, td):last-child:not([colspan]) {
+  text-align: end;
+  white-space: nowrap;
 }
 
 #routine-settings {

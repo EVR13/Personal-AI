@@ -7,10 +7,30 @@ const GRAPHIFY_LINKS: &str = include_str!("../context/03-graphify-links/CONTEXT.
 const RESPONSE_PREFERENCES: &str = include_str!("../context/04-response-preferences/CONTEXT.md");
 const TASK_ASSESSMENT: &str = include_str!("../context/05-task-assessment/CONTEXT.md");
 
+const PREVIOUS_REPLY: &str = include_str!("../context/07-previous-reply/CONTEXT.md");
+const MAX_PREVIOUS_REPLY_BYTES: usize = 4 * 1024;
+
+#[derive(Clone, serde::Serialize)]
+pub(crate) struct PreviousReply {
+    pub(crate) text: String,
+    pub(crate) truncated: bool,
+}
+
+impl PreviousReply {
+    pub(crate) fn new(text: &str) -> Self {
+        let end = text.floor_char_boundary(MAX_PREVIOUS_REPLY_BYTES);
+        Self {
+            text: text[..end].to_owned(),
+            truncated: end < text.len(),
+        }
+    }
+}
+
 pub(crate) enum ReplyContext<'a> {
     Plain,
     Attached(&'a NoteExcerpt),
     Recalled(&'a [MemoryReference]),
+    PreviousReply(&'a PreviousReply),
 }
 
 pub(crate) fn render_prompt(message: &str, wording: &str, context: ReplyContext<'_>) -> String {
@@ -22,7 +42,10 @@ pub(crate) fn render_assessment_prompt(
     wording: &str,
     context: ReplyContext<'_>,
 ) -> Result<String, String> {
-    if matches!(&context, ReplyContext::Plain | ReplyContext::Recalled([])) {
+    if matches!(
+        &context,
+        ReplyContext::Plain | ReplyContext::Recalled([]) | ReplyContext::PreviousReply(_)
+    ) {
         return Err(
             "No relevant notes found. Attach an Obsidian note to assess this task.".to_owned(),
         );
@@ -65,6 +88,11 @@ fn render_reply(
             }
             Some(format!("Saved facts: {}", serde_json::json!(memories)))
         }
+        ReplyContext::PreviousReply(previous) => {
+            sections.push(PREVIOUS_REPLY.trim().to_owned());
+            Some(format!("Previous reply: {}", serde_json::json!(previous)))
+        }
+
         ReplyContext::Plain | ReplyContext::Recalled(_) => None,
     };
 
@@ -217,6 +245,7 @@ mod tests {
             GRAPHIFY_LINKS,
             RESPONSE_PREFERENCES,
             TASK_ASSESSMENT,
+            PREVIOUS_REPLY,
         ] {
             let directions = file.trim();
             assert!(!directions.is_empty());

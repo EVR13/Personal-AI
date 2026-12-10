@@ -53,12 +53,50 @@ pub(crate) fn detect(message: &str) -> Option<CorrectionMatch> {
     Some(CorrectionMatch::Clear(first))
 }
 
-fn classify(sentence: &str) -> Option<ReplyCorrection> {
-    let normalized = sentence.split_whitespace().collect::<Vec<_>>().join(" ");
-    let request = ["please ", "could you ", "can you "]
+pub(crate) fn is_reply_revision(message: &str) -> bool {
+    let lower = message
+        .trim()
+        .trim_end_matches(['.', '!', '?'])
+        .to_lowercase();
+    let normalized = normalize_words(&lower);
+    let request = match normalized.split_once(". ") {
+        Some((
+            request,
+            "do not save this"
+            | "do not learn from this"
+            | "don't save this"
+            | "don't learn from this",
+        )) => request,
+        _ => &normalized,
+    };
+    let request = [
+        "just this once, ",
+        "for this reply, ",
+        "for this answer, ",
+        "for this one, ",
+    ]
+    .iter()
+    .find_map(|prefix| request.strip_prefix(*prefix))
+    .unwrap_or(request);
+
+    classify_revision(without_politeness(request)).is_some()
+}
+
+fn normalize_words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn without_politeness(text: &str) -> &str {
+    let request = ["please ", "please, ", "could you ", "can you "]
         .iter()
-        .find_map(|prefix| normalized.strip_prefix(*prefix))
-        .unwrap_or(&normalized);
+        .find_map(|prefix| text.strip_prefix(*prefix))
+        .unwrap_or(text);
+    request.strip_suffix(", please").unwrap_or(request)
+}
+
+fn classify(sentence: &str) -> Option<ReplyCorrection> {
+    let normalized = normalize_words(sentence);
+    let request = without_politeness(&normalized);
     let feedback = request.strip_suffix(" for me").unwrap_or(request);
     let description = [
         "that was ",
@@ -84,6 +122,12 @@ fn classify(sentence: &str) -> Option<ReplyCorrection> {
         Some("too technical") => return Some(PlainLanguage),
         _ => {}
     }
+
+    classify_revision(request)
+}
+
+fn classify_revision(request: &str) -> Option<ReplyCorrection> {
+    use ReplyCorrection::*;
 
     match request {
         "make that shorter"
@@ -161,6 +205,24 @@ impl CorrectionHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn revises_clear_standalone_requests_even_when_learning_is_skipped() {
+        assert!(is_reply_revision("Make that shorter."));
+        assert!(is_reply_revision("Could you put that in bullet points?"));
+
+        for message in [
+            "Just this once, make it shorter.",
+            "Make that shorter. Do not learn from this.",
+        ] {
+            assert!(is_reply_revision(message), "{message}");
+            assert_eq!(detect(message), None);
+        }
+
+        assert!(!is_reply_revision("That reply was too long."));
+        assert!(!is_reply_revision("Explain branches in two sentences."));
+        assert!(!is_reply_revision("Make that shorter. Explain branches."));
+    }
 
     #[test]
     fn groups_clear_corrections_and_leaves_ordinary_requests_alone() {

@@ -53,7 +53,9 @@ Enable **Suggest questions from saved app activity** to let EVR check the last s
 
 EVR can suggest a lasting response preference from ordinary chat, such as “Long replies are hard for me to follow.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
 
-EVR can also ask **Remember this preference?** after two matching corrections within the last eight completed ordinary chat turns. Start with a regular question, then try “That reply was too long” and “Your answer was too wordy” on separate turns. Include the topic in each new request when you want a revised explanation, because Chat sends each turn separately.
+EVR can also ask **Remember this preference?** after two matching corrections within the last eight completed ordinary chat turns. Start with a regular question, then try “That reply was too long” and “Your answer was too wordy” on separate turns.
+
+After a completed reply, send a standalone request such as “Make that shorter” or “Put that in bullet points.” EVR sends up to 4 KiB of the latest reply's visible text with your request. The source label identifies when a previous reply or its excerpt was used. A successful rewrite becomes the next target. Stop and connection errors leave the rewrite draft and its original target available for retry. Starting another topic clears the old target. The reply copy lives in memory for the current EVR launch.
 
 The correction check recognizes common English feedback about brevity, detail, plain language, bullets, and paragraphs. It uses zero additional model requests and keeps only correction categories and recent turn positions for the current launch. Opposing feedback clears that category's recent evidence. EVR asks once per category per launch and skips wording that already matches an approved preference. Choose **Review → Apply to future replies… → Save preferences** to approve the wording.
 

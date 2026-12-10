@@ -1,6 +1,8 @@
 use std::sync::Mutex;
 use tokio::sync::oneshot;
 
+use crate::chat_prompt::PreviousReply;
+
 use crate::memory_suggestion::{
     MemorySuggestion,
     corrections::{CorrectionHistory, ReplyCorrection},
@@ -19,6 +21,7 @@ struct ChatState {
     reply: Option<ActiveReply>,
     preference_review: Option<oneshot::Sender<()>>,
     corrections: CorrectionHistory,
+    previous_reply: Option<PreviousReply>,
 }
 struct ActiveReply {
     id: u32,
@@ -31,6 +34,29 @@ pub struct RunningReply<'a> {
 }
 
 impl RunningReply<'_> {
+    pub(crate) fn prepare_previous_reply(
+        &self,
+        revise: bool,
+    ) -> Result<Option<PreviousReply>, String> {
+        let mut state = self.chat.state.lock().map_err(|_| STATE_ERROR.to_owned())?;
+
+        if !revise {
+            state.previous_reply = None;
+            return Ok(None);
+        }
+
+        state.previous_reply.clone().map(Some).ok_or_else(|| {
+            "There is no completed reply to revise yet. Ask a question first.".to_owned()
+        })
+    }
+
+    pub(crate) fn remember_completed_reply(&self, text: &str) {
+        match self.chat.state.lock() {
+            Ok(mut state) => state.previous_reply = Some(PreviousReply::new(text)),
+            Err(_) => eprintln!("{STATE_ERROR}"),
+        }
+    }
+
     pub(crate) fn record_ordinary_reply(
         &self,
         correction: Option<ReplyCorrection>,
@@ -130,6 +156,51 @@ mod tests {
             review_cancelled.try_recv(),
             Err(TryRecvError::Closed)
         ));
+    }
+
+    #[test]
+    fn stopped_revision_preserves_its_target_and_success_replaces_it() {
+        let chat = ActiveChat::default();
+        let (first, _first_cancelled) = chat.begin().unwrap();
+        assert!(first.prepare_previous_reply(false).unwrap().is_none());
+        first.remember_completed_reply("Cedar Beacon flashes blue three times.");
+        drop(first);
+
+        let (revision, mut cancelled) = chat.begin().unwrap();
+        let original = revision.prepare_previous_reply(true).unwrap().unwrap();
+        assert!(chat.stop(revision.id).unwrap());
+        assert!(cancelled.try_recv().is_ok());
+        drop(revision);
+
+        let (retry, _retry_cancelled) = chat.begin().unwrap();
+        assert_eq!(
+            retry.prepare_previous_reply(true).unwrap().unwrap().text,
+            original.text
+        );
+        retry.remember_completed_reply("Cedar Beacon flashes blue thrice.");
+        drop(retry);
+
+        let (next, _next_cancelled) = chat.begin().unwrap();
+        assert_eq!(
+            next.prepare_previous_reply(true).unwrap().unwrap().text,
+            "Cedar Beacon flashes blue thrice."
+        );
+    }
+
+    #[test]
+    fn a_new_topic_clears_the_old_target_even_if_the_new_reply_fails() {
+        let chat = ActiveChat::default();
+        let (first, _first_cancelled) = chat.begin().unwrap();
+        assert!(first.prepare_previous_reply(true).is_err());
+        first.remember_completed_reply("The first topic.");
+        drop(first);
+
+        let (new_topic, _new_topic_cancelled) = chat.begin().unwrap();
+        assert!(new_topic.prepare_previous_reply(false).unwrap().is_none());
+        drop(new_topic);
+
+        let (revision, _revision_cancelled) = chat.begin().unwrap();
+        assert!(revision.prepare_previous_reply(true).is_err());
     }
 
     #[test]

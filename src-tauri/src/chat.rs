@@ -1,5 +1,5 @@
 use crate::chat_control::ActiveChat;
-use crate::chat_prompt::{ReplyContext, render_assessment_prompt, render_prompt};
+use crate::chat_prompt::{PreviousReply, ReplyContext, render_assessment_prompt, render_prompt};
 use crate::chat_stream::{ChatReply, TokenUsage};
 use crate::connection_settings::ConnectionSettings;
 use crate::lm_studio;
@@ -38,10 +38,16 @@ struct IncludedMemory {
 }
 
 #[derive(serde::Serialize)]
+struct PreviousReplySource {
+    truncated: bool,
+}
+
+#[derive(serde::Serialize)]
 pub struct ChatCompletion {
     #[serde(flatten)]
     reply: ChatReply,
     source: Option<VaultSource>,
+    previous_reply: Option<PreviousReplySource>,
     memory_sources: Vec<IncludedMemory>,
     memory_suggestion: Option<MemorySuggestion>,
     preference_check_pending: bool,
@@ -64,13 +70,15 @@ pub async fn send_chat(
         return Err("Keep your message under 2,000 characters.".to_owned());
     }
 
+    let assess_task = assess_task.unwrap_or_default();
+    let may_review = !assess_task && note_path.is_none();
+    let revise_previous = may_review && corrections::is_reply_revision(message);
     let (running, cancelled) = active_chat.begin()?;
+    let previous_reply = running.prepare_previous_reply(revise_previous)?;
+
     on_event
         .send(ChatEvent::Started { id: running.id })
         .map_err(|_| "EVR could not start displaying the reply.".to_owned())?;
-
-    let assess_task = assess_task.unwrap_or_default();
-    let may_review = !assess_task && note_path.is_none();
     let (mut completed, settings, wording) = tokio::select! {
         biased;
         result = cancelled => {
@@ -78,8 +86,10 @@ pub async fn send_chat(
                 .map(|()| None)
                 .map_err(|_| "EVR lost track of the active reply.".to_owned());
         }
-        result = stream_chat(app, message, note_path, assess_task, &on_event) => result?,
+        result = stream_chat(app, message, note_path, assess_task, previous_reply, &on_event) => result?,
     };
+
+    running.remember_completed_reply(completed.reply.content());
 
     let correction = if may_review && completed.memory_suggestion.is_none() {
         corrections::detect(message)
@@ -99,6 +109,7 @@ pub async fn send_chat(
     }
 
     if may_review
+        && !revise_previous
         && correction.is_none()
         && completed.memory_suggestion.is_none()
         && inferred::eligible(message)
@@ -146,6 +157,7 @@ async fn stream_chat(
     message: &str,
     note_path: Option<String>,
     assess_task: bool,
+    previous_reply: Option<PreviousReply>,
     on_event: &tauri::ipc::Channel<ChatEvent>,
 ) -> Result<(ChatCompletion, ConnectionSettings, String), String> {
     let (excerpt, memories) = if let Some(path) = note_path {
@@ -153,6 +165,8 @@ async fn stream_chat(
             Some(load_note_excerpt(app.clone(), path).await?),
             Vec::new(),
         )
+    } else if previous_reply.is_some() {
+        (None, Vec::new())
     } else {
         let recalled = recall_memories(app.clone(), message).await;
         let memories = if assess_task {
@@ -164,10 +178,11 @@ async fn stream_chat(
     };
 
     let (settings, wording) = load_chat_settings(app).await?;
-    let context = match excerpt.as_ref() {
-        Some(note) => ReplyContext::Attached(note),
-        None if !memories.is_empty() => ReplyContext::Recalled(&memories),
-        None => ReplyContext::Plain,
+    let context = match (excerpt.as_ref(), previous_reply.as_ref()) {
+        (Some(note), _) => ReplyContext::Attached(note),
+        (None, Some(previous)) => ReplyContext::PreviousReply(previous),
+        (None, None) if !memories.is_empty() => ReplyContext::Recalled(&memories),
+        (None, None) => ReplyContext::Plain,
     };
     let content = if assess_task {
         render_assessment_prompt(message, &wording, context)?
@@ -227,7 +242,7 @@ async fn stream_chat(
     })
     .await?;
 
-    let memory_suggestion = if !assess_task && source.is_none() {
+    let memory_suggestion = if !assess_task && source.is_none() && previous_reply.is_none() {
         suggest_memory(message)
     } else {
         None
@@ -237,6 +252,9 @@ async fn stream_chat(
         ChatCompletion {
             reply,
             source,
+            previous_reply: previous_reply.as_ref().map(|previous| PreviousReplySource {
+                truncated: previous.truncated,
+            }),
             memory_sources,
             memory_suggestion,
             preference_check_pending: false,

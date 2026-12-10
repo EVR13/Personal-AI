@@ -12,6 +12,12 @@ pub struct ChatReply {
     usage: Option<TokenUsage>,
 }
 
+impl ChatReply {
+    pub(crate) fn content(&self) -> &str {
+        &self.content
+    }
+}
+
 #[derive(Default)]
 struct ReplyStream {
     line: Vec<u8>,

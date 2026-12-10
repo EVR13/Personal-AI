@@ -27,6 +27,12 @@ In an installed Windows build, right-click the EVR tray icon and choose **Send t
 
 If the banner is missing, check **Windows Settings → System → Notifications** for EVR's banner setting and **Do Not Disturb**.
 
+In the installed app, enable **Suggest questions from saved app activity** and **Show Windows notifications for activity questions** under **Settings → Foreground activity**. When EVR is closed to the tray, it checks saved totals on hide and periodically while running. A qualifying pattern can request one generic banner per seven days. App names and usage evidence are shown in Chat.
+
+Select the banner while it is visible to restore EVR and review the question. If a dialog is open, close it normally to continue to the question. If the banner expires, use **Open EVR** from the tray and open Chat. **Dismiss for a week** also defers activity banners. Turning either setting off stops new requests after EVR applies the change. Windows may still display a banner already queued.
+
+EVR remembers the notification choice in local WebView storage. The request cooldown is stored in `%LOCALAPPDATA%\com.evr13.evr\evr-activity-toast-after.txt`.
+
 ## Foreground app totals
 
 Open **Settings → Foreground activity** and choose **Start tracking** to measure approximate foreground time by executable name. EVR keeps tracking while its window is in the tray. Use **Refresh totals** to update the display.

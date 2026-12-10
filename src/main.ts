@@ -37,7 +37,7 @@ window.addEventListener("DOMContentLoaded", () => {
     reviewPreferences,
   );
   setupChat(workspace.setChatBusy, suggestions);
-  setupActivityQuestions();
+  setupActivityQuestions(workspace.openActivityQuestion);
   setupVaultSettings(
     workspace.vaultChanged,
     workspace.memorySaved,

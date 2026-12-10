@@ -10,6 +10,7 @@ use tauri::Emitter;
 use tauri::{AppHandle, Manager};
 use tokio::sync::Notify;
 
+pub(crate) mod notifications;
 mod store;
 
 #[cfg(any(windows, test))]

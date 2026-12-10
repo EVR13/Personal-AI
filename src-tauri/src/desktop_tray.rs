@@ -94,11 +94,20 @@ pub(crate) fn install(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     main.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             match window.hide() {
-                Ok(()) => api.prevent_close(),
+                Ok(()) => {
+                    api.prevent_close();
+                    if test_available {
+                        app_activity::notifications::wake(window.app_handle());
+                    }
+                }
                 Err(error) => eprintln!("EVR could not hide its main window. {error}"),
             }
         }
     });
+
+    if test_available {
+        app_activity::notifications::start(app.handle());
+    }
 
     Ok(())
 }

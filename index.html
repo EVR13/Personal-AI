@@ -60,7 +60,9 @@
                 aria-labelledby="activity-question-title"
                 hidden
               >
-                <h2 id="activity-question-title">A question from EVR</h2>
+                <h2 id="activity-question-title" tabindex="-1">
+                  A question from EVR
+                </h2>
                 <p id="activity-question-evidence" role="status"></p>
                 <p>
                   Is there a task you repeat in this app that I could help with?
@@ -456,6 +458,21 @@
           patterns in Chat. This choice is remembered on this device.
         </p>
         <p id="activity-questions-setting-status" role="status"></p>
+
+        <label id="activity-notifications-option">
+          <input
+            id="activity-notifications-enabled"
+            type="checkbox"
+            aria-describedby="activity-notifications-help"
+            disabled
+          />
+          Show Windows notifications for activity questions
+        </label>
+        <p id="activity-notifications-help" class="composer-hint">
+          Requires activity questions. Shows a banner when EVR is closed to the
+          tray.
+        </p>
+        <p id="activity-notifications-status" role="status"></p>
         <div class="button-group">
           <button
             id="app-activity-toggle"

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { setupActivityNotifications } from "./activity-notifications";
 
 type ActivityPattern = {
   app: string;
@@ -15,7 +16,7 @@ function describe(pattern: ActivityPattern): string {
   return `${pattern.app} was in the foreground for at least ${pattern.minimum_minutes} minutes on ${pattern.days} of the last 7 days.`;
 }
 
-export function setupActivityQuestions(): void {
+export function setupActivityQuestions(openChat: () => void): void {
   const enabled = document.querySelector<HTMLInputElement>(
     "#activity-questions-enabled",
   );
@@ -23,6 +24,9 @@ export function setupActivityQuestions(): void {
     "#activity-questions-setting-status",
   );
   const card = document.querySelector<HTMLElement>("#activity-question");
+  const heading = document.querySelector<HTMLHeadingElement>(
+    "#activity-question-title",
+  );
   const evidence = document.querySelector<HTMLParagraphElement>(
     "#activity-question-evidence",
   );
@@ -43,6 +47,7 @@ export function setupActivityQuestions(): void {
     !enabled ||
     !settingStatus ||
     !card ||
+    !heading ||
     !evidence ||
     !status ||
     !draft ||
@@ -60,6 +65,7 @@ export function setupActivityQuestions(): void {
   let revision = 0;
   let checking = false;
   let current: ActivityPattern | null = null;
+  let openRequested = false;
 
   try {
     enabled.checked = localStorage.getItem(ENABLED_KEY) === "1";
@@ -90,6 +96,7 @@ export function setupActivityQuestions(): void {
   const show = (pattern: ActivityPattern | null): void => {
     current = pattern;
     if (!pattern) {
+      openRequested = false;
       const hadFocus = card.contains(document.activeElement);
       card.hidden = true;
       evidence.textContent = "";
@@ -103,6 +110,12 @@ export function setupActivityQuestions(): void {
     if (evidence.textContent !== text) {
       evidence.textContent = text;
       status.textContent = "";
+    }
+
+    if (openRequested && !document.querySelector("dialog[open]")) {
+      openRequested = false;
+      openChat();
+      heading.focus();
     }
   };
 
@@ -135,10 +148,16 @@ export function setupActivityQuestions(): void {
     }
   };
 
+  const syncNotifications = setupActivityNotifications(() => {
+    openRequested = true;
+    void refresh();
+  });
+
   enabled.addEventListener("change", () => {
     revision += 1;
     checkFailed = false;
     saveChoice(ENABLED_KEY, enabled.checked ? "1" : "0");
+    syncNotifications(enabled.checked, dismissedUntil);
     void refresh();
   });
 
@@ -163,11 +182,23 @@ export function setupActivityQuestions(): void {
     revision += 1;
     dismissedUntil = Date.now() + WEEK_MS;
     saveChoice(DISMISSED_UNTIL_KEY, String(dismissedUntil));
+    syncNotifications(enabled.checked, dismissedUntil);
     show(null);
   });
+
+  document.addEventListener(
+    "close",
+    (event) => {
+      if (openRequested && event.target instanceof HTMLDialogElement) {
+        void refresh();
+      }
+    },
+    true,
+  );
 
   window.addEventListener("focus", () => void refresh());
   window.setInterval(() => void refresh(), CHECK_INTERVAL_MS);
   showSettingStatus();
+  syncNotifications(enabled.checked, dismissedUntil);
   void refresh();
 }

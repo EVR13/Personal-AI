@@ -144,7 +144,7 @@ export function setupWorkspace() {
     }
   }
 
-  function showView(memory: boolean): void {
+  function showView(memory: boolean, focusComposer = true): void {
     chatView.hidden = memory;
     memoryView.hidden = !memory;
     chatButton.setAttribute("aria-pressed", String(!memory));
@@ -152,7 +152,7 @@ export function setupWorkspace() {
     if (memory) {
       memoryHeading.focus();
       void refresh();
-    } else {
+    } else if (focusComposer) {
       input.focus();
     }
   }
@@ -330,6 +330,9 @@ export function setupWorkspace() {
   });
 
   return {
+    openActivityQuestion(): void {
+      showView(false, false);
+    },
     setChatBusy(busy: boolean): void {
       memoryButton.disabled = busy;
     },

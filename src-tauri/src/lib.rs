@@ -37,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(app_activity::AppActivity::default())
+        .manage(app_activity::notifications::ActivityNotifications::default())
         .manage(chat_control::ActiveChat::default())
         .manage(folder_routines::RoutineDraft::default())
         .invoke_handler(tauri::generate_handler![
@@ -44,6 +45,7 @@ pub fn run() {
             app_activity::load_app_activity,
             app_activity::set_app_activity_tracking,
             app_activity::load_activity_pattern,
+            app_activity::notifications::sync_activity_notifications,
             windows_startup::load_windows_startup,
             windows_startup::set_windows_startup,
             chat::send_chat,

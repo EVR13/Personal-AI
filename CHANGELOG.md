@@ -31,6 +31,7 @@
 - Added opt-in foreground app totals for the current EVR session, with pause controls in Settings and the tray.
 - Added separately opt-in daily foreground app totals that survive restarts, with a Today view in Settings.
 - Added opt-in activity questions in Chat when saved daily totals show a recurring app pattern.
+- Added opt-in Windows banners for activity questions while EVR is in the tray, with click-to-review and a restart-safe cooldown.
 
 ### Changed
 

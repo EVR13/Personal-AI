@@ -5,12 +5,11 @@ use serde::Deserialize;
 use crate::{chat_stream::TokenUsage, connection_settings::ConnectionSettings, lm_studio};
 
 use super::{
-    MAX_SUGGESTION_LENGTH, MemorySuggestion, TRANSIENT_PHRASES, allows_memory_suggestion,
+    MAX_SUGGESTION_LENGTH, MemorySuggestion, allows_memory_suggestion, reviewable_message,
     suggestion_key, suggestion_name,
 };
 
 const DIRECTIONS: &str = include_str!("../../context/06-preference-review/CONTEXT.md");
-const MAX_MESSAGE_LENGTH: usize = 480;
 const MAX_RESPONSE_BYTES: usize = 8 * 1024;
 
 pub(crate) struct PreferenceReview {
@@ -30,32 +29,9 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub(crate) fn eligible(message: &str) -> bool {
-    if message.encode_utf16().count() > MAX_MESSAGE_LENGTH
-        || !allows_memory_suggestion(message)
-        || message
-            .lines()
-            .any(|line| line.trim_start().starts_with('>'))
-        || message.chars().filter(char::is_ascii_digit).count() >= 7
-    {
+    let Some(lower) = reviewable_message(message) else {
         return false;
-    }
-
-    let lower = message.to_lowercase();
-    let padded = format!(" {lower}");
-    if TRANSIENT_PHRASES
-        .iter()
-        .any(|phrase| padded.contains(phrase))
-        || [
-            "just this once",
-            "for this reply",
-            "for this answer",
-            "for this one",
-        ]
-        .iter()
-        .any(|phrase| lower.contains(phrase))
-    {
-        return false;
-    }
+    };
 
     let personal = words(&lower).any(|word| matches!(word, "i" | "me" | "my"))
         || ["from now on", "by default", "going forward", "in future"]
@@ -126,6 +102,7 @@ fn parse_suggestion(
         name: suggestion_name("preference", wording),
         fact: wording.to_owned(),
         can_apply_to_replies: true,
+        repeated_correction: false,
     }))
 }
 

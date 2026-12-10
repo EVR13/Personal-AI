@@ -4,7 +4,11 @@ use crate::chat_stream::{ChatReply, TokenUsage};
 use crate::connection_settings::ConnectionSettings;
 use crate::lm_studio;
 use crate::memory::recall_memories;
-use crate::memory_suggestion::{MemorySuggestion, inferred, suggest_memory};
+use crate::memory_suggestion::{
+    MemorySuggestion,
+    corrections::{self, CorrectionMatch},
+    inferred, suggest_memory,
+};
 use crate::response_preferences::load_chat_settings;
 use crate::vault_note::{VaultSource, load_note_excerpt};
 use std::time::Duration;
@@ -77,7 +81,25 @@ pub async fn send_chat(
         result = stream_chat(app, message, note_path, assess_task, &on_event) => result?,
     };
 
+    let correction = if may_review && completed.memory_suggestion.is_none() {
+        corrections::detect(message)
+    } else {
+        None
+    };
+
+    if may_review {
+        let style = match correction {
+            Some(CorrectionMatch::Clear(style)) => Some(style),
+            _ => None,
+        };
+
+        if let Some(suggestion) = running.record_ordinary_reply(style, &wording) {
+            completed.memory_suggestion = Some(suggestion);
+        }
+    }
+
     if may_review
+        && correction.is_none()
         && completed.memory_suggestion.is_none()
         && inferred::eligible(message)
         && let Some(review_cancelled) = running.begin_preference_review()

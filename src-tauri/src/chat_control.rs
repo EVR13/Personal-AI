@@ -1,6 +1,11 @@
 use std::sync::Mutex;
 use tokio::sync::oneshot;
 
+use crate::memory_suggestion::{
+    MemorySuggestion,
+    corrections::{CorrectionHistory, ReplyCorrection},
+};
+
 const STATE_ERROR: &str = "EVR could not read the active chat state.";
 
 #[derive(Default)]
@@ -13,6 +18,7 @@ struct ChatState {
     last_id: u32,
     reply: Option<ActiveReply>,
     preference_review: Option<oneshot::Sender<()>>,
+    corrections: CorrectionHistory,
 }
 struct ActiveReply {
     id: u32,
@@ -25,6 +31,16 @@ pub struct RunningReply<'a> {
 }
 
 impl RunningReply<'_> {
+    pub(crate) fn record_ordinary_reply(
+        &self,
+        correction: Option<ReplyCorrection>,
+        approved: &str,
+    ) -> Option<MemorySuggestion> {
+        let mut state = self.chat.state.lock().ok()?;
+        state.reply.as_ref()?.cancel.as_ref()?;
+        state.corrections.record(self.id, correction, approved)
+    }
+
     pub(crate) fn begin_preference_review(&self) -> Option<oneshot::Receiver<()>> {
         let mut state = self.chat.state.lock().ok()?;
         state.reply.as_ref()?.cancel.as_ref()?;

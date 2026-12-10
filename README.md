@@ -53,6 +53,10 @@ Enable **Suggest questions from saved app activity** to let EVR check the last s
 
 EVR can suggest a lasting response preference from ordinary chat, such as “Long replies are hard for me to follow.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
 
+EVR can also ask **Remember this preference?** after two matching corrections within the last eight completed ordinary chat turns. Start with a regular question, then try “That reply was too long” and “Your answer was too wordy” on separate turns. Include the topic in each new request when you want a revised explanation, because Chat sends each turn separately.
+
+The correction check recognizes common English feedback about brevity, detail, plain language, bullets, and paragraphs. It uses zero additional model requests and keeps only correction categories and recent turn positions for the current launch. Opposing feedback clears that category's recent evidence. EVR asks once per category per launch and skips wording that already matches an approved preference. Choose **Review → Apply to future replies… → Save preferences** to approve the wording.
+
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.
 
 Start LM Studio’s local server and load your model. In EVR, open **Settings → LM Studio**, check the port, and choose **Detect loaded models**. Pick a model and click **Save settings** to use it. You can also enter a Model ID manually. The defaults are port `5985` and model `prism-ml/bonsai-27b`.

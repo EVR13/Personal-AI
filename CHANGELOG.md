@@ -33,6 +33,7 @@
 - Added opt-in activity questions in Chat when saved daily totals show a recurring app pattern.
 - Added opt-in Windows banners for activity questions while EVR is in the tray, with click-to-review and a restart-safe cooldown.
 - Added a bounded local model check that suggests lasting reply preferences from ordinary chat for explicit review.
+- Added a review question when two recent corrections point to the same reply preference.
 
 ### Changed
 

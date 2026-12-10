@@ -4,6 +4,7 @@ export type MemorySuggestion = {
   name: string;
   fact: string;
   can_apply_to_replies: boolean;
+  repeated_correction: boolean;
 };
 
 export function setupMemorySuggestions(
@@ -11,6 +12,9 @@ export function setupMemorySuggestions(
   onReviewPreferences: (draft: string) => string | null,
 ) {
   const card = document.querySelector<HTMLElement>("#memory-suggestion");
+  const title = document.querySelector<HTMLHeadingElement>(
+    "#memory-suggestion-title",
+  );
   const evidence = document.querySelector<HTMLParagraphElement>(
     "#memory-suggestion-evidence",
   );
@@ -52,6 +56,7 @@ export function setupMemorySuggestions(
 
   if (
     !card ||
+    !title ||
     !evidence ||
     !form ||
     !destination ||
@@ -204,18 +209,26 @@ export function setupMemorySuggestions(
         return;
       }
 
-      pending = { suggestion, vault: selectedVault };
+      const repeated = suggestion.repeated_correction;
+      pending = { suggestion, vault: repeated ? null : selectedVault };
+      title.textContent = repeated
+        ? "Remember this preference?"
+        : "Suggested memory";
       evidence.textContent = suggestion.fact;
+      status.textContent = repeated
+        ? "You made this correction twice in recent chats."
+        : suggestion.can_apply_to_replies
+          ? "Review this suggestion for future replies."
+          : "Review the fact before saving it to Obsidian.";
       card.hidden = false;
-      status.textContent = suggestion.can_apply_to_replies
-        ? "Review this suggestion for future replies."
-        : "Review the fact before saving it to Obsidian.";
     },
     setVault(path: string | null): void {
       if (path !== selectedVault) {
         selectedVault = path;
         handled.clear();
-        clear();
+        if (!pending?.suggestion.repeated_correction) {
+          clear();
+        }
       }
     },
   };

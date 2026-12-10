@@ -1,5 +1,6 @@
 use sha2::{Digest, Sha256};
 
+pub(crate) mod corrections;
 pub(crate) mod inferred;
 
 const MAX_SUGGESTION_LENGTH: usize = 220;
@@ -66,6 +67,7 @@ pub struct MemorySuggestion {
     pub name: String,
     pub fact: String,
     pub can_apply_to_replies: bool,
+    pub repeated_correction: bool,
 }
 
 fn allows_memory_suggestion(message: &str) -> bool {
@@ -76,6 +78,38 @@ fn allows_memory_suggestion(message: &str) -> bool {
             .any(|phrase| lower.contains(phrase))
 }
 
+fn reviewable_message(message: &str) -> Option<String> {
+    const MAX_REVIEW_MESSAGE_LENGTH: usize = 480;
+
+    if message.encode_utf16().count() > MAX_REVIEW_MESSAGE_LENGTH
+        || !allows_memory_suggestion(message)
+        || message
+            .lines()
+            .any(|line| line.trim_start().starts_with('>'))
+        || message.chars().filter(char::is_ascii_digit).count() >= 7
+    {
+        return None;
+    }
+
+    let lower = message.to_lowercase();
+    let padded = format!(" {lower}");
+    if TRANSIENT_PHRASES
+        .iter()
+        .any(|phrase| padded.contains(phrase))
+        || [
+            "just this once",
+            "for this reply",
+            "for this answer",
+            "for this one",
+        ]
+        .iter()
+        .any(|phrase| lower.contains(phrase))
+    {
+        return None;
+    }
+
+    Some(lower)
+}
 fn suggestion_key(text: &str) -> String {
     text.trim()
         .trim_end_matches(['.', '!'])
@@ -178,6 +212,7 @@ fn suggest_from_sentence(sentence: &str) -> Option<MemorySuggestion> {
         name: suggestion_name(kind, fact),
         fact: fact.to_owned(),
         can_apply_to_replies,
+        repeated_correction: false,
     })
 }
 

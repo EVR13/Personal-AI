@@ -29,11 +29,15 @@ If the banner is missing, check **Windows Settings → System → Notifications*
 
 ## Foreground app totals
 
-Open **Settings → Foreground activity** and choose **Start tracking** to collect executable names and approximate foreground time. EVR keeps tracking while its window is in the tray. Use **Refresh totals** to see the latest session totals.
+Open **Settings → Foreground activity** and choose **Start tracking** to measure approximate foreground time by executable name. EVR keeps tracking while its window is in the tray. Use **Refresh totals** to update the display.
 
-Choose **Pause tracking** in Settings or **Pause app tracking** from the tray to freeze the totals. **Resume tracking** starts sampling again from that point. **Quit EVR** ends the session and clears its totals. Each launch starts with tracking off, including a launch at Windows sign-in.
+Select **Save daily totals on this device** before starting or resuming to save newly measured time by Windows local date. Use **View totals → This session** for time since this EVR launch and **View totals → Today** for saved time across launches. The saving option starts unchecked at each launch.
 
-Totals estimate how long an app stays in the foreground between samples. Brief visits can be missed, and time can count while a selected app is idle.
+Choose **Pause tracking** in Settings or **Pause app tracking** from the tray to pause measurement. **Quit EVR** clears the session totals. Saved daily totals survive Quit. Each launch starts with tracking off, including a launch at Windows sign-in.
+
+EVR stores dates, executable names, and accumulated durations in `%LOCALAPPDATA%\com.evr13.evr\evr-app-activity.sqlite3`. This local SQLite file is unencrypted and separate from the settings database. To back up the activity history, quit EVR from the tray before copying the file.
+
+Totals estimate how long an app stays in the foreground between samples. Brief visits can be missed, and time can count while a selected app is idle. An interval that crosses midnight counts toward the session total only.
 
 ## Local chat
 

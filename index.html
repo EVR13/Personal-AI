@@ -405,8 +405,21 @@
           Foreground activity
         </h3>
         <p id="app-activity-help" class="composer-hint">
-          EVR keeps app names and approximate foreground time for this session,
-          including while it is in the tray.
+          Tracking starts off each time EVR opens. Once started, it measures
+          approximate foreground time, including while EVR is in the tray.
+        </p>
+        <label id="app-activity-save-option">
+          <input
+            id="app-activity-save-daily"
+            type="checkbox"
+            aria-describedby="app-activity-saving-help"
+            disabled
+          />
+          Save daily totals on this device
+        </label>
+        <p id="app-activity-saving-help" class="composer-hint">
+          Choose before starting or resuming. Saves app names and daily time
+          from that point so you can see today's totals after restarting EVR.
         </p>
         <div class="button-group">
           <button
@@ -422,10 +435,17 @@
           </button>
         </div>
         <p id="app-activity-status" role="status"></p>
-        <table
-          id="app-activity-totals"
-          aria-label="Foreground app totals for this session"
-        >
+        <label>
+          View totals
+          <select id="app-activity-scope">
+            <option value="session">This session</option>
+            <option value="today">Today</option>
+          </select>
+        </label>
+        <table id="app-activity-totals">
+          <caption id="app-activity-caption">
+            Foreground time this session
+          </caption>
           <thead>
             <tr>
               <th scope="col">App</th>

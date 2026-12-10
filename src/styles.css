@@ -477,7 +477,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 }
 
 .assessment-option,
-#startup-option {
+#startup-option,
+#app-activity-save-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -486,7 +487,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 }
 
 .assessment-option input,
-#startup-option input {
+#startup-option input,
+#app-activity-save-option input {
   inline-size: 1rem;
   block-size: 1rem;
   margin: 0;

@@ -12,8 +12,8 @@ pub struct ActiveChat {
 struct ChatState {
     last_id: u32,
     reply: Option<ActiveReply>,
+    preference_review: Option<oneshot::Sender<()>>,
 }
-
 struct ActiveReply {
     id: u32,
     cancel: Option<oneshot::Sender<()>>,
@@ -22,6 +22,17 @@ struct ActiveReply {
 pub struct RunningReply<'a> {
     pub id: u32,
     chat: &'a ActiveChat,
+}
+
+impl RunningReply<'_> {
+    pub(crate) fn begin_preference_review(&self) -> Option<oneshot::Receiver<()>> {
+        let mut state = self.chat.state.lock().ok()?;
+        state.reply.as_ref()?.cancel.as_ref()?;
+
+        let (cancel, cancelled) = oneshot::channel();
+        state.preference_review = Some(cancel);
+        Some(cancelled)
+    }
 }
 
 impl Drop for RunningReply<'_> {
@@ -38,6 +49,8 @@ impl ActiveChat {
         if state.reply.is_some() {
             return Err("An EVR reply is already in progress.".to_owned());
         }
+
+        state.preference_review = None;
 
         state.last_id = state.last_id.wrapping_add(1);
         let id = state.last_id;
@@ -56,10 +69,12 @@ impl ActiveChat {
             return Ok(false);
         };
 
-        Ok(reply
+        let stopped = reply
             .cancel
             .take()
-            .is_some_and(|cancel| cancel.send(()).is_ok()))
+            .is_some_and(|cancel| cancel.send(()).is_ok());
+        state.preference_review = None;
+        Ok(stopped)
     }
 }
 
@@ -80,6 +95,25 @@ mod tests {
         assert!(cancelled.try_recv().is_ok());
         assert!(!chat.stop(reply.id).unwrap());
         assert!(chat.begin().is_err());
+    }
+
+    #[test]
+    fn a_new_reply_cancels_the_previous_preference_review() {
+        let chat = ActiveChat::default();
+        let (first, _first_cancelled) = chat.begin().unwrap();
+        let mut review_cancelled = first.begin_preference_review().unwrap();
+        drop(first);
+
+        assert!(matches!(
+            review_cancelled.try_recv(),
+            Err(TryRecvError::Empty)
+        ));
+
+        let (_second, _second_cancelled) = chat.begin().unwrap();
+        assert!(matches!(
+            review_cancelled.try_recv(),
+            Err(TryRecvError::Closed)
+        ));
     }
 
     #[test]

@@ -8,5 +8,6 @@ Rust selects directions for each reply from the available context.
 - Saved response preferences → also use `04-response-preferences/CONTEXT.md`.
 - Assess with notes → `05-task-assessment/CONTEXT.md`. Use an attached note or recalled facts. Ask for an attachment if no evidence is available.
 - A plain chat request without preferences or evidence is sent as written.
+- A likely lasting reply preference without a phrase match can trigger a separate check using `06-preference-review/CONTEXT.md`. Send only the current user message to that check, using the same model as the completed reply.
 
-The stage files contain text sent to LM Studio. Keep each under 120 UTF-8 bytes after trimming. Keep examples and maintenance instructions in this routing map.
+The reply directions contain text sent to LM Studio. Keep each reply direction under 120 UTF-8 bytes after trimming. The separate preference review direction describes its own classification task and stays outside the reply prompt. Keep examples and maintenance instructions in this routing map.

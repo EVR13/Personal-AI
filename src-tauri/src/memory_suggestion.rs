@@ -1,5 +1,7 @@
 use sha2::{Digest, Sha256};
 
+pub(crate) mod inferred;
+
 const MAX_SUGGESTION_LENGTH: usize = 220;
 
 const RULES: &[(&str, &str)] = &[
@@ -24,6 +26,9 @@ const SKIP_MESSAGE_PHRASES: &[&str] = &[
     "don't store",
     "don’t store",
     "do not store",
+    "don't learn",
+    "don’t learn",
+    "do not learn",
     "off the record",
     "keep this private",
     "for example",
@@ -63,13 +68,32 @@ pub struct MemorySuggestion {
     pub can_apply_to_replies: bool,
 }
 
-pub fn suggest_memory(message: &str) -> Option<MemorySuggestion> {
+fn allows_memory_suggestion(message: &str) -> bool {
     let lower = message.to_lowercase();
-    if message.contains(['`', '"', '“', '”', '@'])
-        || SKIP_MESSAGE_PHRASES
+    !message.contains(['`', '"', '“', '”', '@'])
+        && !SKIP_MESSAGE_PHRASES
             .iter()
             .any(|phrase| lower.contains(phrase))
-    {
+}
+
+fn suggestion_key(text: &str) -> String {
+    text.trim()
+        .trim_end_matches(['.', '!'])
+        .trim()
+        .to_lowercase()
+}
+
+fn suggestion_name(kind: &str, wording: &str) -> String {
+    let digest = Sha256::digest(suggestion_key(wording).as_bytes());
+    let suffix: String = digest[..6]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("chat-{kind}-{suffix}")
+}
+
+pub fn suggest_memory(message: &str) -> Option<MemorySuggestion> {
+    if !allows_memory_suggestion(message) {
         return None;
     }
 
@@ -129,13 +153,6 @@ fn suggest_from_sentence(sentence: &str) -> Option<MemorySuggestion> {
         return None;
     }
 
-    let key = lower.trim_end_matches(['.', '!']).trim();
-    let digest = Sha256::digest(key.as_bytes());
-    let suffix: String = digest[..6]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-
     let can_apply_to_replies = kind == "preference"
         && detail
             .split(|character: char| !character.is_alphanumeric())
@@ -158,7 +175,7 @@ fn suggest_from_sentence(sentence: &str) -> Option<MemorySuggestion> {
             });
 
     Some(MemorySuggestion {
-        name: format!("chat-{kind}-{suffix}"),
+        name: suggestion_name(kind, fact),
         fact: fact.to_owned(),
         can_apply_to_replies,
     })

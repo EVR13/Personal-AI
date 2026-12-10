@@ -2,16 +2,27 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { setupConnectionSettings } from "./connection-settings";
 import type { MemorySuggestion } from "./memory-suggestions";
 
+type TokenUsage = { prompt_tokens: number; completion_tokens: number };
+
+type PreferenceReviewed = {
+  kind: "preference_reviewed";
+  suggestion: MemorySuggestion | null;
+  usage: TokenUsage | null;
+  unavailable: boolean;
+};
+
 type ChatEvent =
   | { kind: "started"; id: number }
-  | { kind: "text"; text: string };
+  | { kind: "text"; text: string }
+  | PreferenceReviewed;
 
 type ChatReply = {
   content: string;
-  usage: { prompt_tokens: number; completion_tokens: number } | null;
+  usage: TokenUsage | null;
   source: { path: string; truncated: boolean } | null;
   memory_sources: { path: string; via_graphify: boolean }[];
   memory_suggestion: MemorySuggestion | null;
+  preference_check_pending: boolean;
 };
 
 export function setupChat(
@@ -96,6 +107,7 @@ export function setupChat(
 
   let activeRequestId: number | null = null;
   let stopping = false;
+  let latestTurn = 0;
 
   stopButton.addEventListener("click", async () => {
     const requestId = activeRequestId;
@@ -163,6 +175,7 @@ export function setupChat(
       return;
     }
 
+    const turnNumber = ++latestTurn;
     suggestions.clear();
 
     const notePath = noteInput.value.trim() || null;
@@ -190,9 +203,35 @@ export function setupChat(
         : "Waiting for LM Studio…";
 
     let acceptingChunks = true;
+    let replyStatus = "";
+    let preferenceReview: PreferenceReviewed | undefined;
+
+    const showPreferenceReview = (): void => {
+      if (!replyStatus || !preferenceReview || turnNumber !== latestTurn)
+        return;
+
+      const { suggestion, usage, unavailable } = preferenceReview;
+      suggestions.offer(suggestion);
+
+      if (unavailable) {
+        status.textContent = `${replyStatus} Preference check unavailable.`;
+      } else if (usage) {
+        status.textContent = `${replyStatus} Preference check used ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`;
+      } else {
+        status.textContent = replyStatus;
+      }
+    };
 
     try {
       const onEvent = new Channel<ChatEvent>((event) => {
+        if (turnNumber !== latestTurn) return;
+
+        if (event.kind === "preference_reviewed") {
+          preferenceReview = event;
+          showPreferenceReview();
+          return;
+        }
+
         if (!acceptingChunks) {
           return;
         }
@@ -247,11 +286,17 @@ export function setupChat(
       attachment.open = false;
       updateAttachment();
       const usage = completedReply.usage;
-      status.textContent = usage
+      replyStatus = usage
         ? `Reply received. ${usage.prompt_tokens} input and ${usage.completion_tokens} output tokens.`
         : "Reply received. Token counts unavailable.";
+      status.textContent = replyStatus;
 
       suggestions.offer(completedReply.memory_suggestion);
+
+      if (completedReply.preference_check_pending) {
+        status.textContent = `${replyStatus} Checking for a lasting preference…`;
+        showPreferenceReview();
+      }
     } catch (error: unknown) {
       const message =
         typeof error === "string" ? error : "Could not get a reply. Try again.";

@@ -1,7 +1,7 @@
 const MAX_EVENT_BYTES: usize = 64 * 1024;
 
-#[derive(Debug, serde::Serialize)]
-struct TokenUsage {
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+pub struct TokenUsage {
     prompt_tokens: u64,
     completion_tokens: u64,
 }

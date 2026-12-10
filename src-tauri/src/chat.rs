@@ -1,9 +1,10 @@
 use crate::chat_control::ActiveChat;
 use crate::chat_prompt::{ReplyContext, render_assessment_prompt, render_prompt};
-use crate::chat_stream::ChatReply;
+use crate::chat_stream::{ChatReply, TokenUsage};
+use crate::connection_settings::ConnectionSettings;
 use crate::lm_studio;
 use crate::memory::recall_memories;
-use crate::memory_suggestion::{MemorySuggestion, suggest_memory};
+use crate::memory_suggestion::{MemorySuggestion, inferred, suggest_memory};
 use crate::response_preferences::load_chat_settings;
 use crate::vault_note::{VaultSource, load_note_excerpt};
 use std::time::Duration;
@@ -13,8 +14,17 @@ const MAX_MESSAGE_LENGTH: usize = 2_000;
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChatEvent {
-    Started { id: u32 },
-    Text { text: String },
+    Started {
+        id: u32,
+    },
+    Text {
+        text: String,
+    },
+    PreferenceReviewed {
+        suggestion: Option<MemorySuggestion>,
+        usage: Option<TokenUsage>,
+        unavailable: bool,
+    },
 }
 
 #[derive(serde::Serialize)]
@@ -30,6 +40,7 @@ pub struct ChatCompletion {
     source: Option<VaultSource>,
     memory_sources: Vec<IncludedMemory>,
     memory_suggestion: Option<MemorySuggestion>,
+    preference_check_pending: bool,
 }
 
 #[tauri::command]
@@ -54,13 +65,50 @@ pub async fn send_chat(
         .send(ChatEvent::Started { id: running.id })
         .map_err(|_| "EVR could not start displaying the reply.".to_owned())?;
 
-    tokio::select! {
+    let assess_task = assess_task.unwrap_or_default();
+    let may_review = !assess_task && note_path.is_none();
+    let (mut completed, settings, wording) = tokio::select! {
         biased;
-        result = cancelled => result
-            .map(|()| None)
-            .map_err(|_| "EVR lost track of the active reply.".to_owned()),
-        result = stream_chat(app, message, note_path, assess_task.unwrap_or_default(), &on_event) => result.map(Some),
+        result = cancelled => {
+            return result
+                .map(|()| None)
+                .map_err(|_| "EVR lost track of the active reply.".to_owned());
+        }
+        result = stream_chat(app, message, note_path, assess_task, &on_event) => result?,
+    };
+
+    if may_review
+        && completed.memory_suggestion.is_none()
+        && inferred::eligible(message)
+        && let Some(review_cancelled) = running.begin_preference_review()
+    {
+        completed.preference_check_pending = true;
+        let message = message.to_owned();
+
+        tauri::async_runtime::spawn(async move {
+            let review = tokio::select! {
+                biased;
+                _ = review_cancelled => return,
+                review = inferred::review(&settings, &message, &wording) => review,
+            };
+
+            let (suggestion, usage, unavailable) = match review {
+                Ok(review) => (review.suggestion, review.usage, false),
+                Err(error) => {
+                    eprintln!("EVR preference check. {error}");
+                    (None, None, true)
+                }
+            };
+
+            let _ = on_event.send(ChatEvent::PreferenceReviewed {
+                suggestion,
+                usage,
+                unavailable,
+            });
+        });
     }
+
+    Ok(Some(completed))
 }
 
 #[tauri::command]
@@ -77,7 +125,7 @@ async fn stream_chat(
     note_path: Option<String>,
     assess_task: bool,
     on_event: &tauri::ipc::Channel<ChatEvent>,
-) -> Result<ChatCompletion, String> {
+) -> Result<(ChatCompletion, ConnectionSettings, String), String> {
     let (excerpt, memories) = if let Some(path) = note_path {
         (
             Some(load_note_excerpt(app.clone(), path).await?),
@@ -113,7 +161,7 @@ async fn stream_chat(
         })
         .collect();
     let port = settings.port;
-    let model = settings.model;
+    let model = &settings.model;
     let request = lm_studio::request(
         reqwest::Method::POST,
         port,
@@ -121,7 +169,7 @@ async fn stream_chat(
         Duration::from_secs(120),
     )?
     .json(&serde_json::json!({
-        "model": &model,
+        "model": model,
         "messages": [{ "role": "user", "content": content }],
         "stream": true,
         "stream_options": { "include_usage": true },
@@ -163,10 +211,15 @@ async fn stream_chat(
         None
     };
 
-    Ok(ChatCompletion {
-        reply,
-        source,
-        memory_sources,
-        memory_suggestion,
-    })
+    Ok((
+        ChatCompletion {
+            reply,
+            source,
+            memory_sources,
+            memory_suggestion,
+            preference_check_pending: false,
+        },
+        settings,
+        wording,
+    ))
 }

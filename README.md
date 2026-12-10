@@ -51,7 +51,7 @@ Enable **Suggest questions from saved app activity** to let EVR check the last s
 
 ## Local chat
 
-To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
+EVR can suggest a lasting response preference from ordinary chat, such as “Long replies are hard for me to follow.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
 
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.
 
@@ -73,7 +73,9 @@ For ordinary chat, EVR can automatically include up to two relevant facts from t
 
 EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in the selected vault. When keyword recall finds one fact, a direct Graphify link can supply a second approved fact within the existing context budget. Build the graph from the notes you want connected, use the local LM Studio endpoint for Markdown extraction, and rebuild after editing linked notes.
 
-After a regular chat, EVR may suggest one short preference, tool choice, or routine from your message. With a vault selected, open **Review** to edit the name and fact, then choose **Save memory** to create the note. **Dismiss** clears the suggestion for the current session. Direct statements such as “I prefer concise replies” work best. The suggestion check uses zero additional LM Studio requests.
+After a regular chat, EVR may suggest one preference, tool choice, or routine. With a vault selected, open **Review** to edit the name and wording, then choose **Save memory** to create the note. **Dismiss** clears the suggestion for the current session.
+
+Direct phrase matches use zero extra model requests. For an unmatched short message that looks like a lasting reply preference, EVR can check it after the reply with one extra local LM Studio request. The check has a 12-second timeout and a 96-token output cap. It uses only the current user message as evidence. Notes assessments, explicit attachments, temporary requests, and messages with an opt-out such as “Do not save this” skip the extra check. Sending another message cancels EVR’s pending check. The chat status displays separate counts when LM Studio reports token usage for the check.
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
 

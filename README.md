@@ -39,6 +39,10 @@ EVR stores dates, executable names, and accumulated durations in `%LOCALAPPDATA%
 
 Totals estimate how long an app stays in the foreground between samples. Brief visits can be missed, and time can count while a selected app is idle. An interval that crosses midnight counts toward the session total only.
 
+Enable **Suggest questions from saved app activity** to let EVR check the last seven Windows local dates while the window is focused. EVR asks one question in Chat when an app has at least 20 minutes of saved foreground time on three or more of those dates. It checks on launch, on focus, and every five minutes while focused.
+
+**Draft a question** prepares an editable chat message when the composer is empty and has no attachment or assessment selected. The local model is called when you send the draft. **Dismiss for a week** hides activity questions for seven days. EVR remembers this choice and the opt-in in local WebView storage.
+
 ## Local chat
 
 To teach EVR a response preference, try “I prefer replies in short bullet points.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.

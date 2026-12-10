@@ -55,6 +55,27 @@
                 <p>Send a message to your LM Studio model.</p>
               </div>
 
+              <section
+                id="activity-question"
+                aria-labelledby="activity-question-title"
+                hidden
+              >
+                <h2 id="activity-question-title">A question from EVR</h2>
+                <p id="activity-question-evidence" role="status"></p>
+                <p>
+                  Is there a task you repeat in this app that I could help with?
+                </p>
+                <div class="button-group">
+                  <button id="activity-question-draft" type="button">
+                    Draft a question
+                  </button>
+                  <button id="activity-question-dismiss" type="button">
+                    Dismiss for a week
+                  </button>
+                </div>
+                <p id="activity-question-status" role="status"></p>
+              </section>
+
               <article id="chat-turn" class="turn" hidden>
                 <section class="prompt" aria-labelledby="prompt-label">
                   <h2 id="prompt-label">You</h2>
@@ -421,6 +442,20 @@
           Choose before starting or resuming. Saves app names and daily time
           from that point so you can see today's totals after restarting EVR.
         </p>
+
+        <label id="activity-questions-option">
+          <input
+            id="activity-questions-enabled"
+            type="checkbox"
+            aria-describedby="activity-questions-help"
+          />
+          Suggest questions from saved app activity
+        </label>
+        <p id="activity-questions-help" class="composer-hint">
+          EVR checks saved totals while you use it and asks about recurring
+          patterns in Chat. This choice is remembered on this device.
+        </p>
+        <p id="activity-questions-setting-status" role="status"></p>
         <div class="button-group">
           <button
             id="app-activity-toggle"

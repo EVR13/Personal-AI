@@ -183,6 +183,26 @@ impl AppActivity {
     }
 }
 
+#[derive(Serialize)]
+pub(crate) struct ActivityPattern {
+    app: String,
+    days: u32,
+    minimum_minutes: u32,
+}
+
+#[tauri::command]
+pub(crate) async fn load_activity_pattern(
+    app: AppHandle,
+) -> Result<Option<ActivityPattern>, String> {
+    let Some(day) = local_day() else {
+        return Ok(None);
+    };
+
+    tauri::async_runtime::spawn_blocking(move || store::recent_pattern(&app, &day))
+        .await
+        .map_err(|error| format!("Could not check for a recurring app pattern. {error}"))?
+}
+
 #[tauri::command]
 pub(crate) async fn load_app_activity(app: AppHandle) -> Result<ActivitySnapshot, String> {
     tauri::async_runtime::spawn_blocking(move || app.state::<AppActivity>().snapshot(&app))

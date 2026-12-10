@@ -478,7 +478,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 
 .assessment-option,
 #startup-option,
-#app-activity-save-option {
+#app-activity-save-option,
+#activity-questions-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -488,7 +489,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 
 .assessment-option input,
 #startup-option input,
-#app-activity-save-option input {
+#app-activity-save-option input,
+#activity-questions-option input {
   inline-size: 1rem;
   block-size: 1rem;
   margin: 0;
@@ -648,6 +650,28 @@ textarea::placeholder {
   background: var(--prompt);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+#activity-question {
+  max-inline-size: 70ch;
+  margin-block-end: 1rem;
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#activity-question h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#activity-question p {
+  margin-block: 0.4rem;
+}
+
+#activity-question-status:empty,
+#activity-questions-setting-status:empty {
+  display: none;
 }
 
 #memory-suggestion {

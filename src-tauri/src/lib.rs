@@ -43,6 +43,7 @@ pub fn run() {
             greet,
             app_activity::load_app_activity,
             app_activity::set_app_activity_tracking,
+            app_activity::load_activity_pattern,
             windows_startup::load_windows_startup,
             windows_startup::set_windows_startup,
             chat::send_chat,

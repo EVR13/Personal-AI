@@ -1,9 +1,9 @@
 use std::{path::Path, time::Duration};
 
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use tauri::{AppHandle, Manager};
 
-use super::AppTotal;
+use super::{ActivityPattern, AppTotal};
 
 const FILE_NAME: &str = "evr-app-activity.sqlite3";
 const BUSY_TIMEOUT: Duration = Duration::from_millis(250);
@@ -78,14 +78,21 @@ pub(super) fn record(
     Ok(())
 }
 
-fn read_day(path: &Path, day: &str) -> Result<Vec<AppTotal>, String> {
+fn open_read_only(path: &Path) -> Result<Option<Connection>, String> {
     if !path.try_exists().map_err(|error| error.to_string())? {
-        return Ok(Vec::new());
+        return Ok(None);
     }
 
     let connection = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(db_error)?;
     connection.busy_timeout(BUSY_TIMEOUT).map_err(db_error)?;
+    Ok(Some(connection))
+}
+
+fn read_day(path: &Path, day: &str) -> Result<Vec<AppTotal>, String> {
+    let Some(connection) = open_read_only(path)? else {
+        return Ok(Vec::new());
+    };
 
     let mut statement = connection
         .prepare(
@@ -115,9 +122,83 @@ pub(super) fn today(app: &AppHandle, day: &str) -> Result<Vec<AppTotal>, String>
     read_day(&directory.join(FILE_NAME), day)
 }
 
+pub(super) fn recent_pattern(
+    app: &AppHandle,
+    day: &str,
+) -> Result<Option<ActivityPattern>, String> {
+    let directory = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| error.to_string())?;
+    read_recent_pattern(&directory.join(FILE_NAME), day)
+}
+
+fn read_recent_pattern(path: &Path, day: &str) -> Result<Option<ActivityPattern>, String> {
+    const MINIMUM_MINUTES: u32 = 20;
+    let Some(connection) = open_read_only(path)? else {
+        return Ok(None);
+    };
+
+    connection
+        .query_row(
+            "SELECT app, COUNT(*) AS days
+             FROM daily_app_totals
+             WHERE local_day BETWEEN date(?1, '-6 days') AND ?1
+               AND duration_ms >= ?2 AND app != 'evr-v2.exe'
+             GROUP BY app
+             HAVING COUNT(*) >= 3
+             ORDER BY days DESC, SUM(duration_ms) DESC, app ASC
+             LIMIT 1",
+            params![day, i64::from(MINIMUM_MINUTES) * 60_000],
+            |row| {
+                Ok(ActivityPattern {
+                    app: row.get(0)?,
+                    days: row.get(1)?,
+                    minimum_minutes: MINIMUM_MINUTES,
+                })
+            },
+        )
+        .optional()
+        .map_err(db_error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pattern_requires_three_qualifying_dates_in_the_local_window() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(FILE_NAME);
+        let today = "2026-12-10";
+        let threshold = 20 * 60_000;
+
+        assert!(read_recent_pattern(&path, today).unwrap().is_none());
+        assert!(!path.exists());
+
+        let connection = open_database(&path).unwrap();
+        for day in ["2026-12-03", "2026-12-04", "2026-12-06", "2026-12-11"] {
+            record(&connection, day, "writer.exe", threshold).unwrap();
+        }
+        record(&connection, today, "writer.exe", threshold - 1).unwrap();
+        for day in ["2026-12-04", "2026-12-06", "2026-12-10"] {
+            record(&connection, day, "evr-v2.exe", threshold).unwrap();
+        }
+        assert!(read_recent_pattern(&path, today).unwrap().is_none());
+
+        record(&connection, today, "writer.exe", 1).unwrap();
+        let result = read_recent_pattern(&path, today).unwrap().unwrap();
+        assert_eq!(result.app, "writer.exe");
+        assert_eq!(result.days, 3);
+        assert_eq!(result.minimum_minutes, 20);
+
+        for day in ["2026-12-05", "2026-12-07", "2026-12-08"] {
+            record(&connection, day, "editor.exe", threshold + 1).unwrap();
+        }
+        let result = read_recent_pattern(&path, today).unwrap().unwrap();
+        assert_eq!(result.app, "editor.exe");
+        assert_eq!(result.days, 3);
+    }
 
     #[test]
     fn saved_time_accumulates_across_connections_and_keeps_dates_separate() {

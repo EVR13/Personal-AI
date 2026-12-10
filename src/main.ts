@@ -1,4 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { setupActivityQuestions } from "./activity-questions";
 import { setupAppActivitySettings } from "./app-activity-settings";
 import { setupChat } from "./chat";
 import { setupFolderRoutines } from "./folder-routines";
@@ -36,6 +37,7 @@ window.addEventListener("DOMContentLoaded", () => {
     reviewPreferences,
   );
   setupChat(workspace.setChatBusy, suggestions);
+  setupActivityQuestions();
   setupVaultSettings(
     workspace.vaultChanged,
     workspace.memorySaved,

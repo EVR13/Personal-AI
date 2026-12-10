@@ -30,6 +30,7 @@
 - Added a Windows tray notification test that restores the running EVR window when its banner is selected.
 - Added opt-in foreground app totals for the current EVR session, with pause controls in Settings and the tray.
 - Added separately opt-in daily foreground app totals that survive restarts, with a Today view in Settings.
+- Added opt-in activity questions in Chat when saved daily totals show a recurring app pattern.
 
 ### Changed
 

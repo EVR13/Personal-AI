@@ -81,6 +81,8 @@ For ordinary chat, EVR can automatically include up to two relevant facts from t
 
 EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in the selected vault. When keyword recall finds one fact, a direct Graphify link can supply a second approved fact within the existing context budget. Build the graph from the notes you want connected, use the local LM Studio endpoint for Markdown extraction, and rebuild after editing linked notes.
 
+In **Settings → Obsidian vault → Graphify export**, choose **Refresh Graphify status** to check whether EVR can read the export. EVR shows its node and link counts, modification time, and how many saved memories are newer. Rebuild the export and refresh after adding or editing memories you want included. The timestamp check helps spot changes since export. Individual chats still need a relevant approved link before EVR uses the graph.
+
 After a regular chat, EVR may suggest one preference, tool choice, or routine. With a vault selected, open **Review** to edit the name and wording, then choose **Save memory** to create the note. **Dismiss** clears the suggestion for the current session.
 
 Direct phrase matches use zero extra model requests. For an unmatched short message that looks like a lasting reply preference, EVR can check it after the reply with one extra local LM Studio request. The check has a 12-second timeout and a 96-token output cap. It uses only the current user message as evidence. Notes assessments, explicit attachments, temporary requests, and messages with an opt-out such as “Do not save this” skip the extra check. Sending another message cancels EVR’s pending check. The chat status displays separate counts when LM Studio reports token usage for the check.

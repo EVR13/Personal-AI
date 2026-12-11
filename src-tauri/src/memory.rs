@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::TransactionBehavior;
 use sha2::{Digest, Sha256};
@@ -8,7 +9,7 @@ use tauri::AppHandle;
 use tempfile::{Builder, NamedTempFile};
 
 use crate::connection_settings::{database_error, open_database};
-use crate::graphify::linked_memory;
+use crate::graphify::{GraphReadError, graph_counts, linked_memory};
 use crate::memory_recall::{MemoryQuery, MemoryReference, fit_context};
 use crate::obsidian_vault::{load_obsidian_vault, selected_vault_path};
 use crate::vault_note::{MAX_NOTE_BYTES, read_note_text};
@@ -399,33 +400,131 @@ fn relevant_memories(vault: &Path, query: &MemoryQuery) -> Result<Vec<MemoryRefe
     Ok(selected)
 }
 
+fn open_graphify_export(vault: &Path) -> Result<Option<(PathBuf, fs::File)>, String> {
+    let Some(folder) = open_memory_folder(vault, false)? else {
+        return Ok(None);
+    };
+    let Some(output) = open_child_folder(&folder, "graphify-out", false)? else {
+        return Ok(None);
+    };
+
+    let path = output.join("graph.json");
+    if let Err(error) = fs::symlink_metadata(&path) {
+        return if error.kind() == ErrorKind::NotFound {
+            Ok(None)
+        } else {
+            Err("Could not inspect the Graphify export.".to_owned())
+        };
+    }
+
+    let resolved = resolve_note_file(&output, &path)?
+        .ok_or_else(|| "The Graphify export must be a regular file in graphify-out.".to_owned())?;
+    let file =
+        fs::File::open(resolved).map_err(|_| "Could not open the Graphify export.".to_owned())?;
+
+    Ok(Some((folder, file)))
+}
+
+fn graphify_note_modified(folder: &Path, relative_path: &str) -> Option<SystemTime> {
+    let (_, filename) = relative_path.rsplit_once('/')?;
+    let path = resolve_note_file(folder, &folder.join(filename))
+        .ok()
+        .flatten()?;
+    fs::metadata(path).ok()?.modified().ok()
+}
+
 fn graphify_neighbor(
     vault: &Path,
     seed: &MemoryReference,
     candidates: &[MemoryReference],
 ) -> Option<MemoryReference> {
-    let folder = open_memory_folder(vault, false).ok().flatten()?;
-    let output = open_child_folder(&folder, "graphify-out", false)
-        .ok()
-        .flatten()?;
-    let graph_path = resolve_note_file(&output, &output.join("graph.json"))
-        .ok()
-        .flatten()?;
-    let file = fs::File::open(graph_path).ok()?;
+    let (folder, file) = open_graphify_export(vault).ok().flatten()?;
     let graph_time = file.metadata().ok()?.modified().ok()?;
     let neighbor = linked_memory(file, &folder, seed, candidates)?;
 
     for note in [seed, &neighbor] {
-        let (_, filename) = note.path.rsplit_once('/')?;
-        let path = resolve_note_file(&folder, &folder.join(filename))
-            .ok()
-            .flatten()?;
-        if fs::metadata(path).ok()?.modified().ok()? > graph_time {
+        if graphify_note_modified(&folder, &note.path)? > graph_time {
             return None;
         }
     }
 
     Some(neighbor)
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+enum GraphifyStatus {
+    Missing,
+    Unavailable,
+    Invalid,
+    TooLarge,
+    Readable {
+        nodes: usize,
+        links: usize,
+        modified_ms: Option<u64>,
+        newer_notes: Option<usize>,
+    },
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct GraphifyReport {
+    vault: String,
+    #[serde(flatten)]
+    status: GraphifyStatus,
+}
+
+fn newer_graphify_notes(vault: &Path, folder: &Path, graph_time: SystemTime) -> Option<usize> {
+    let catalog = list_saved_memories(vault).ok()?;
+    if catalog.unreadable > 0 {
+        return None;
+    }
+
+    catalog.notes.iter().try_fold(0, |count, note| {
+        let note_time = graphify_note_modified(folder, &note.path)?;
+        Some(count + usize::from(note_time > graph_time))
+    })
+}
+
+fn inspect_graphify_export(vault: &Path) -> GraphifyStatus {
+    let (folder, file) = match open_graphify_export(vault) {
+        Ok(Some(export)) => export,
+        Ok(None) => return GraphifyStatus::Missing,
+        Err(_) => return GraphifyStatus::Unavailable,
+    };
+
+    let graph_time = file
+        .metadata()
+        .and_then(|metadata| metadata.modified())
+        .ok();
+    let (nodes, links) = match graph_counts(file) {
+        Ok(counts) => counts,
+        Err(GraphReadError::Unreadable) => return GraphifyStatus::Unavailable,
+        Err(GraphReadError::Invalid) => return GraphifyStatus::Invalid,
+        Err(GraphReadError::TooLarge) => return GraphifyStatus::TooLarge,
+    };
+
+    GraphifyStatus::Readable {
+        nodes,
+        links,
+        modified_ms: graph_time
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok()),
+        newer_notes: graph_time.and_then(|time| newer_graphify_notes(vault, &folder, time)),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn load_graphify_status(app: AppHandle) -> Result<Option<GraphifyReport>, String> {
+    let Some(vault) = load_obsidian_vault(app).await? else {
+        return Ok(None);
+    };
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let status = inspect_graphify_export(Path::new(&vault));
+        Some(GraphifyReport { vault, status })
+    })
+    .await
+    .map_err(|_| "Could not finish checking the Graphify export.".to_owned())
 }
 
 fn list_saved_memories(vault: &Path) -> Result<MemoryCatalog, String> {
@@ -506,6 +605,90 @@ fn is_redirected(metadata: &fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn graphify_status_distinguishes_missing_invalid_and_oversized_exports() {
+        let vault = tempfile::tempdir().unwrap();
+        let folder = vault.path().join(MEMORY_FOLDER);
+        let output = folder.join("graphify-out");
+
+        assert_eq!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::Missing
+        );
+        assert!(!folder.exists());
+
+        fs::create_dir_all(&output).unwrap();
+        let export = output.join("graph.json");
+        fs::write(&export, b"{broken").unwrap();
+        assert_eq!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::Invalid
+        );
+
+        fs::write(&export, vec![b' '; 1024 * 1024 + 1]).unwrap();
+        assert_eq!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::TooLarge
+        );
+    }
+
+    #[test]
+    fn graphify_status_reports_counts_and_newer_notes() {
+        use std::time::Duration;
+
+        let vault = tempfile::tempdir().unwrap();
+        save_memory(vault.path(), "pilot", "The pilot uses a Cedar Beacon.").unwrap();
+
+        let folder = vault.path().join(MEMORY_FOLDER);
+        let output = folder.join("graphify-out");
+        fs::create_dir(&output).unwrap();
+
+        let export = output.join("graph.json");
+        fs::write(
+            &export,
+            concat!(
+                "\u{feff}",
+                r#"{"nodes":[{"id":1,"source_file":"evr-pilot.md"}],"edges":[]}"#
+            ),
+        )
+        .unwrap();
+
+        let export_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&export)
+            .unwrap()
+            .set_modified(export_time)
+            .unwrap();
+
+        let note = fs::File::options()
+            .write(true)
+            .open(folder.join("evr-pilot.md"))
+            .unwrap();
+        note.set_modified(export_time - Duration::from_secs(60))
+            .unwrap();
+
+        assert_eq!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::Readable {
+                nodes: 1,
+                links: 0,
+                modified_ms: Some(1_700_000_000_000),
+                newer_notes: Some(0),
+            }
+        );
+
+        note.set_modified(export_time + Duration::from_secs(60))
+            .unwrap();
+        assert!(matches!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::Readable {
+                newer_notes: Some(1),
+                ..
+            }
+        ));
+    }
 
     #[test]
     fn graphify_adds_one_linked_approved_fact_and_skips_it_after_forget() {

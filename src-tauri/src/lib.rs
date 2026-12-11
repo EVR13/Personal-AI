@@ -66,6 +66,7 @@ pub fn run() {
             obsidian_vault::disconnect_obsidian_vault,
             memory::remember_fact,
             memory::list_memories,
+            memory::load_graphify_status,
             memory::correct_memory,
             memory::forget_memory
         ])

@@ -1,5 +1,51 @@
 import { invoke } from "@tauri-apps/api/core";
 
+type GraphifyReport = { vault: string } & (
+  | { state: "missing" | "unavailable" | "invalid" | "too_large" }
+  | {
+      state: "readable";
+      nodes: number;
+      links: number;
+      modified_ms: number | null;
+      newer_notes: number | null;
+    }
+);
+
+function describeGraphifyExport(report: GraphifyReport): string {
+  if (report.state !== "readable") {
+    return {
+      missing: "Export not found. Build the Graphify export for this vault.",
+      unavailable:
+        "Could not open the export. Check the vault folder and file access.",
+      invalid: "The export format is invalid. Rebuild it and refresh.",
+      too_large: "The export exceeds EVR’s 1 MiB limit.",
+    }[report.state];
+  }
+
+  const parts = [
+    `Export readable. ${report.nodes} nodes, ${report.links} links.`,
+  ];
+  if (report.modified_ms !== null) {
+    const modified = new Date(report.modified_ms).toLocaleString();
+    parts.push(`Last modified ${modified}.`);
+  }
+
+  if (report.newer_notes === null) {
+    parts.push("Could not check all saved memory timestamps.");
+  } else if (report.newer_notes === 0) {
+    parts.push("No saved memories are newer than this export.");
+  } else {
+    parts.push(
+      report.newer_notes === 1
+        ? "One saved memory is newer than this export."
+        : `${report.newer_notes} saved memories are newer than this export.`,
+      "Rebuild the export to include recent changes.",
+    );
+  }
+
+  return parts.join(" ");
+}
+
 export function setupVaultSettings(
   onVaultChanged: () => void,
   onMemorySaved: (path: string) => void,
@@ -15,6 +61,12 @@ export function setupVaultSettings(
     document.querySelector<HTMLButtonElement>("#vault-disconnect");
   const path = document.querySelector<HTMLParagraphElement>("#vault-path");
   const status = document.querySelector<HTMLParagraphElement>("#vault-status");
+  const graphifyRefresh = document.querySelector<HTMLButtonElement>(
+    "#vault-graphify-refresh",
+  );
+  const graphifyStatus = document.querySelector<HTMLParagraphElement>(
+    "#vault-graphify-status",
+  );
   const memoryForm = document.querySelector<HTMLFormElement>("#memory-form");
   const memoryFields =
     document.querySelector<HTMLFieldSetElement>("#memory-fields");
@@ -31,6 +83,8 @@ export function setupVaultSettings(
     !disconnect ||
     !path ||
     !status ||
+    !graphifyRefresh ||
+    !graphifyStatus ||
     !memoryForm ||
     !memoryFields ||
     !memoryName ||
@@ -50,6 +104,63 @@ export function setupVaultSettings(
 
   let selectedPath: string | null = null;
 
+  let graphifyRevision = 0;
+
+  const refreshGraphify = async (): Promise<void> => {
+    const request = ++graphifyRevision;
+    const vault = selectedPath;
+
+    graphifyRefresh.disabled = vault === null;
+    if (!vault) {
+      graphifyStatus.textContent =
+        "Choose a vault to check its Graphify export.";
+      return;
+    }
+    if (!dialog.open) {
+      graphifyStatus.textContent = "";
+      return;
+    }
+
+    const restoreFocus = document.activeElement === graphifyRefresh;
+    graphifyRefresh.disabled = true;
+    graphifyStatus.textContent = "Checking Graphify export…";
+
+    try {
+      const report = await invoke<GraphifyReport | null>(
+        "load_graphify_status",
+      );
+      if (request !== graphifyRevision) return;
+
+      graphifyStatus.textContent =
+        report?.vault === vault
+          ? describeGraphifyExport(report)
+          : "The selected vault changed. Refresh Graphify status.";
+    } catch {
+      if (request === graphifyRevision) {
+        graphifyStatus.textContent =
+          "Could not check Graphify status. Try Refresh.";
+      }
+    } finally {
+      if (request === graphifyRevision) {
+        graphifyRefresh.disabled = selectedPath === null;
+        if (
+          restoreFocus &&
+          dialog.open &&
+          document.activeElement === document.body
+        ) {
+          graphifyRefresh.focus();
+        }
+      }
+    }
+  };
+
+  graphifyRefresh.addEventListener("click", () => void refreshGraphify());
+
+  new MutationObserver(() => void refreshGraphify()).observe(dialog, {
+    attributes: true,
+    attributeFilter: ["open"],
+  });
+
   const showSelection = (selection: string | null): void => {
     selectedPath = selection;
     onVaultSelection(selection);
@@ -60,6 +171,7 @@ export function setupVaultSettings(
     memoryStatus.textContent = selection
       ? ""
       : "Choose a vault to remember a fact.";
+    void refreshGraphify();
   };
 
   const runVaultAction = async (

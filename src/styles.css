@@ -384,8 +384,15 @@ dialog::backdrop {
   justify-self: start;
 }
 
+#vault-graphify-title {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+}
+
 #vault-path,
 #vault-status,
+#vault-graphify-path,
+#vault-graphify-status,
 #memory-hint,
 #memory-status {
   margin: 0.5rem 0;

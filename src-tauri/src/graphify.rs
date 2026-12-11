@@ -43,23 +43,38 @@ struct Link {
     confidence: Option<String>,
 }
 
+pub(crate) enum GraphReadError {
+    Unreadable,
+    Invalid,
+    TooLarge,
+}
+
+fn read_graph(reader: impl Read) -> Result<Graph, GraphReadError> {
+    let mut bytes = Vec::new();
+    reader
+        .take((MAX_GRAPH_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| GraphReadError::Unreadable)?;
+    if bytes.len() > MAX_GRAPH_BYTES {
+        return Err(GraphReadError::TooLarge);
+    }
+
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    serde_json::from_slice(json).map_err(|_| GraphReadError::Invalid)
+}
+
+pub(crate) fn graph_counts(reader: impl Read) -> Result<(usize, usize), GraphReadError> {
+    let graph = read_graph(reader)?;
+    Ok((graph.nodes.len(), graph.links.len()))
+}
+
 pub(crate) fn linked_memory(
     reader: impl Read,
     folder: &Path,
     seed: &MemoryReference,
     approved: &[MemoryReference],
 ) -> Option<MemoryReference> {
-    let mut bytes = Vec::new();
-    reader
-        .take((MAX_GRAPH_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() > MAX_GRAPH_BYTES {
-        return None;
-    }
-
-    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    let graph: Graph = serde_json::from_slice(json).ok()?;
+    let graph = read_graph(reader).ok()?;
 
     let mut by_source = HashMap::new();
     for note in approved {

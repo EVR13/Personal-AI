@@ -8,6 +8,8 @@ type GraphifyReport = { vault: string } & (
       links: number;
       modified_ms: number | null;
       newer_notes: number | null;
+      missing_notes: number | null;
+      rebuild_recommended: boolean;
     }
 );
 
@@ -46,7 +48,14 @@ function describeGraphifyExport(report: GraphifyReport): string {
       report.newer_notes === 1
         ? "One saved memory is newer than this export."
         : `${report.newer_notes} saved memories are newer than this export.`,
-      "Rebuild the export to include recent changes.",
+    );
+  }
+
+  if (report.missing_notes) {
+    parts.push(
+      report.missing_notes === 1
+        ? "This export references one memory that is no longer active."
+        : `This export references ${report.missing_notes} memories that are no longer active.`,
     );
   }
 
@@ -57,7 +66,7 @@ export function setupVaultSettings(
   onVaultChanged: () => void,
   onMemorySaved: (path: string) => void,
   onVaultSelection: (path: string | null) => void,
-): void {
+): () => Promise<void> {
   const dialog = document.querySelector<HTMLDialogElement>(
     "#connection-settings",
   );
@@ -90,6 +99,27 @@ export function setupVaultSettings(
     "#vault-graphify-instructions",
   );
 
+  const suggestion = document.querySelector<HTMLElement>(
+    "#graphify-suggestion",
+  );
+  const suggestionText = document.querySelector<HTMLParagraphElement>(
+    "#graphify-suggestion-text",
+  );
+  const reviewRebuild = document.querySelector<HTMLButtonElement>(
+    "#graphify-suggestion-review",
+  );
+  const dismissRebuild = document.querySelector<HTMLButtonElement>(
+    "#graphify-suggestion-dismiss",
+  );
+  const rebuildDetails = document.querySelector<HTMLDetailsElement>(
+    "#vault-graphify-rebuild",
+  );
+  const rebuildSummary = document.querySelector<HTMLElement>(
+    "#vault-graphify-rebuild > summary",
+  );
+  const settingsButton =
+    document.querySelector<HTMLButtonElement>("#connection-open");
+
   const memoryForm = document.querySelector<HTMLFormElement>("#memory-form");
   const memoryFields =
     document.querySelector<HTMLFieldSetElement>("#memory-fields");
@@ -113,6 +143,13 @@ export function setupVaultSettings(
     !graphifyDiscard ||
     !graphifyRebuildStatus ||
     !graphifyInstructions ||
+    !suggestion ||
+    !suggestionText ||
+    !reviewRebuild ||
+    !dismissRebuild ||
+    !rebuildDetails ||
+    !rebuildSummary ||
+    !settingsButton ||
     !memoryForm ||
     !memoryFields ||
     !memoryName ||
@@ -150,26 +187,79 @@ export function setupVaultSettings(
       : "";
   };
 
+  type RebuildSuggestion = {
+    vault: string;
+    modified: number;
+    count: number;
+  };
+
+  let activeSuggestion: RebuildSuggestion | null = null;
+  const dismissedExports = new Map<string, number>();
+
+  const showSuggestion = (next: RebuildSuggestion | null): void => {
+    const hadFocus = suggestion.contains(document.activeElement);
+    activeSuggestion = next;
+    suggestion.hidden = next === null;
+    const message = next
+      ? `${next.count} saved memories changed since the last Graphify export. Rebuild to refresh their links.`
+      : "";
+    if (suggestionText.textContent !== message) {
+      suggestionText.textContent = message;
+    }
+    if (!next && hadFocus) settingsButton.focus();
+  };
+
+  const updateSuggestion = (report: GraphifyReport | null): void => {
+    if (
+      report?.state !== "readable" ||
+      !report.rebuild_recommended ||
+      report.modified_ms === null ||
+      dismissedExports.get(report.vault) === report.modified_ms ||
+      rebuild?.vault === report.vault
+    ) {
+      showSuggestion(null);
+      return;
+    }
+
+    showSuggestion({
+      vault: report.vault,
+      modified: report.modified_ms,
+      count: (report.newer_notes ?? 0) + (report.missing_notes ?? 0),
+    });
+  };
+
+  reviewRebuild.addEventListener("click", () => {
+    if (!activeSuggestion || dialog.open) return;
+    rebuildDetails.open = true;
+    dialog.showModal();
+    rebuildSummary.focus();
+  });
+
+  dismissRebuild.addEventListener("click", () => {
+    if (!activeSuggestion) return;
+    dismissedExports.set(activeSuggestion.vault, activeSuggestion.modified);
+    showSuggestion(null);
+  });
+
   let graphifyRevision = 0;
 
   const refreshGraphify = async (): Promise<void> => {
     const request = ++graphifyRevision;
     const vault = selectedPath;
 
-    graphifyRefresh.disabled = vault === null;
     if (!vault) {
+      graphifyRefresh.disabled = true;
       graphifyStatus.textContent =
         "Choose a vault to check its Graphify export.";
-      return;
-    }
-    if (!dialog.open) {
-      graphifyStatus.textContent = "";
+      showSuggestion(null);
       return;
     }
 
     const restoreFocus = document.activeElement === graphifyRefresh;
     graphifyRefresh.disabled = true;
-    graphifyStatus.textContent = "Checking Graphify export…";
+    if (dialog.open) {
+      graphifyStatus.textContent = "Checking Graphify export…";
+    }
 
     try {
       const report = await invoke<GraphifyReport | null>(
@@ -177,12 +267,14 @@ export function setupVaultSettings(
       );
       if (request !== graphifyRevision) return;
 
-      graphifyStatus.textContent =
-        report?.vault === vault
-          ? describeGraphifyExport(report)
-          : "The selected vault changed. Refresh Graphify status.";
+      const currentReport = report?.vault === vault ? report : null;
+      updateSuggestion(currentReport);
+      graphifyStatus.textContent = currentReport
+        ? describeGraphifyExport(currentReport)
+        : "The selected vault changed. Refresh Graphify status.";
     } catch {
       if (request === graphifyRevision) {
+        showSuggestion(null);
         graphifyStatus.textContent =
           "Could not check Graphify status. Try Refresh.";
       }
@@ -202,14 +294,21 @@ export function setupVaultSettings(
 
   graphifyRefresh.addEventListener("click", () => void refreshGraphify());
 
-  new MutationObserver(() => void refreshGraphify()).observe(dialog, {
+  new MutationObserver(() => {
+    if (dialog.open) void refreshGraphify();
+  }).observe(dialog, {
     attributes: true,
     attributeFilter: ["open"],
+  });
+
+  window.addEventListener("focus", () => {
+    if (!document.hidden) void refreshGraphify();
   });
 
   const showSelection = (selection: string | null): void => {
     if (selection !== selectedPath) {
       graphifyRebuildStatus.textContent = "";
+      showSuggestion(null);
     }
     selectedPath = selection;
     onVaultSelection(selection);
@@ -280,6 +379,7 @@ export function setupVaultSettings(
           "prepare_graphify_rebuild",
         );
         rebuild = { vault, instructions };
+        showSuggestion(null);
         const count = instructions.notes;
         graphifyRebuildStatus.textContent = `Prepared ${count} ${count === 1 ? "memory" : "memories"}. Run Graphify in the folder shown below.`;
       },
@@ -307,6 +407,7 @@ export function setupVaultSettings(
         await invoke("discard_graphify_rebuild");
         rebuild = null;
         graphifyRebuildStatus.textContent = "Temporary rebuild discarded.";
+        await refreshGraphify();
       },
       graphifyRebuildStatus,
     );
@@ -364,4 +465,6 @@ export function setupVaultSettings(
     showSelection(await invoke<string | null>("load_obsidian_vault"));
     status.textContent = "";
   });
+
+  return refreshGraphify;
 }

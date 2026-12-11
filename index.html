@@ -20,6 +20,26 @@
       <button id="connection-open" type="button" aria-haspopup="dialog">
         Settings
       </button>
+
+      <section
+        id="graphify-suggestion"
+        aria-label="Graphify rebuild suggestion"
+        hidden
+      >
+        <p id="graphify-suggestion-text" role="status"></p>
+        <div class="button-group">
+          <button
+            id="graphify-suggestion-review"
+            type="button"
+            aria-haspopup="dialog"
+          >
+            Review rebuild
+          </button>
+          <button id="graphify-suggestion-dismiss" type="button">
+            Dismiss
+          </button>
+        </div>
+      </section>
     </header>
 
     <div class="shell">
@@ -533,7 +553,7 @@
           </button>
           <p id="vault-graphify-status" role="status"></p>
 
-          <details>
+          <details id="vault-graphify-rebuild">
             <summary>Rebuild Graphify export</summary>
             <p class="composer-hint">
               Prepare a temporary copy of your approved memories. Run Graphify

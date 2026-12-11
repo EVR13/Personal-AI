@@ -22,7 +22,7 @@ function element<T extends HTMLElement>(selector: string): T {
   return found;
 }
 
-export function setupWorkspace() {
+export function setupWorkspace(checkGraphify: () => void) {
   const chatView = element<HTMLElement>("#chat-view");
   const memoryView = element<HTMLElement>("#memory-view");
   const chatButton = element<HTMLButtonElement>("#show-chat");
@@ -309,6 +309,7 @@ export function setupWorkspace() {
 
       changeDialog.close("saved");
       void refresh(note.path);
+      checkGraphify();
     } catch (error: unknown) {
       changeStatus.textContent =
         typeof error === "string" ? error : "Could not update the memory.";
@@ -320,7 +321,10 @@ export function setupWorkspace() {
 
   chatButton.addEventListener("click", () => showView(false));
   memoryButton.addEventListener("click", () => showView(true));
-  refreshButton.addEventListener("click", () => void refresh());
+  refreshButton.addEventListener("click", () => {
+    void refresh();
+    checkGraphify();
+  });
   useButton.addEventListener("click", () => {
     if (selection) {
       noteInput.value = selection.path;

@@ -100,9 +100,39 @@ pub(crate) fn read_rebuilt_export(
     Ok(bytes)
 }
 
-pub(crate) fn graph_counts(reader: impl Read) -> Result<(usize, usize), GraphReadError> {
+pub(crate) struct GraphSummary {
+    pub nodes: usize,
+    pub links: usize,
+    pub source_filenames: std::collections::HashSet<String>,
+}
+
+pub(crate) fn graph_summary(
+    reader: impl Read,
+    folder: &Path,
+) -> Result<GraphSummary, GraphReadError> {
     let graph = read_graph(reader)?;
-    Ok((graph.nodes.len(), graph.links.len()))
+    let absolute_prefix = source_key(&format!("{}/", folder.display()));
+    let relative_prefix = source_key("EVR Memory/");
+
+    let source_filenames = graph
+        .nodes
+        .iter()
+        .filter_map(|node| node.source_file.as_deref())
+        .map(source_key)
+        .filter_map(|source| {
+            let filename = source
+                .strip_prefix(absolute_prefix.as_str())
+                .or_else(|| source.strip_prefix(relative_prefix.as_str()))
+                .unwrap_or(&source);
+            (!filename.contains('/')).then(|| filename.to_owned())
+        })
+        .collect();
+
+    Ok(GraphSummary {
+        nodes: graph.nodes.len(),
+        links: graph.links.len(),
+        source_filenames,
+    })
 }
 
 pub(crate) fn linked_memory(

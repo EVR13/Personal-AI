@@ -9,7 +9,7 @@ use tauri::AppHandle;
 use tempfile::{Builder, NamedTempFile};
 
 use crate::connection_settings::{database_error, open_database};
-use crate::graphify::{GraphReadError, graph_counts, linked_memory};
+use crate::graphify::{GraphReadError, GraphSummary, graph_summary, linked_memory};
 use crate::memory_recall::{MemoryQuery, MemoryReference, fit_context};
 use crate::obsidian_vault::{load_obsidian_vault, selected_vault_path};
 use crate::vault_note::{MAX_NOTE_BYTES, read_note_text};
@@ -464,6 +464,8 @@ enum GraphifyStatus {
         links: usize,
         modified_ms: Option<u64>,
         newer_notes: Option<usize>,
+        missing_notes: Option<usize>,
+        rebuild_recommended: bool,
     },
 }
 
@@ -474,15 +476,58 @@ pub(crate) struct GraphifyReport {
     status: GraphifyStatus,
 }
 
-fn newer_graphify_notes(vault: &Path, folder: &Path, graph_time: SystemTime) -> Option<usize> {
+struct GraphifyFreshness {
+    newer_notes: usize,
+    missing_notes: usize,
+    active_notes: usize,
+}
+
+impl GraphifyFreshness {
+    fn recommends_rebuild(&self) -> bool {
+        self.active_notes > 0 && self.newer_notes + self.missing_notes >= 2
+    }
+}
+
+fn graphify_freshness(
+    vault: &Path,
+    folder: &Path,
+    graph_time: SystemTime,
+    graph: &GraphSummary,
+) -> Option<GraphifyFreshness> {
     let catalog = list_saved_memories(vault).ok()?;
     if catalog.unreadable > 0 {
         return None;
     }
 
-    catalog.notes.iter().try_fold(0, |count, note| {
+    let mut active = std::collections::HashSet::new();
+    let mut newer_notes = 0;
+
+    for note in &catalog.notes {
+        if note.truncated || validate_fact(&note.fact).is_err() {
+            continue;
+        }
+
+        let (_, filename) = note.path.rsplit_once('/')?;
         let note_time = graphify_note_modified(folder, &note.path)?;
-        Some(count + usize::from(note_time > graph_time))
+        active.insert(filename.to_owned());
+        newer_notes += usize::from(note_time > graph_time);
+    }
+
+    let missing_notes = graph
+        .source_filenames
+        .difference(&active)
+        .filter(|filename| {
+            filename
+                .strip_prefix("evr-")
+                .and_then(|name| name.strip_suffix(".md"))
+                .is_some_and(|name| normalize_memory_name(name).as_deref() == Ok(name))
+        })
+        .count();
+
+    Some(GraphifyFreshness {
+        newer_notes,
+        missing_notes,
+        active_notes: active.len(),
     })
 }
 
@@ -497,20 +542,23 @@ fn inspect_graphify_export(vault: &Path) -> GraphifyStatus {
         .metadata()
         .and_then(|metadata| metadata.modified())
         .ok();
-    let (nodes, links) = match graph_counts(file) {
-        Ok(counts) => counts,
+    let graph = match graph_summary(file, &folder) {
+        Ok(graph) => graph,
         Err(GraphReadError::Unreadable) => return GraphifyStatus::Unavailable,
         Err(GraphReadError::Invalid) => return GraphifyStatus::Invalid,
         Err(GraphReadError::TooLarge) => return GraphifyStatus::TooLarge,
     };
+    let freshness = graph_time.and_then(|time| graphify_freshness(vault, &folder, time, &graph));
 
     GraphifyStatus::Readable {
-        nodes,
-        links,
+        nodes: graph.nodes,
+        links: graph.links,
         modified_ms: graph_time
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok()),
-        newer_notes: graph_time.and_then(|time| newer_graphify_notes(vault, &folder, time)),
+        newer_notes: freshness.as_ref().map(|result| result.newer_notes),
+        missing_notes: freshness.as_ref().map(|result| result.missing_notes),
+        rebuild_recommended: freshness.is_some_and(|result| result.recommends_rebuild()),
     }
 }
 
@@ -677,6 +725,8 @@ mod tests {
                 links: 0,
                 modified_ms: Some(1_700_000_000_000),
                 newer_notes: Some(0),
+                missing_notes: Some(0),
+                rebuild_recommended: false,
             }
         );
 
@@ -686,6 +736,54 @@ mod tests {
             inspect_graphify_export(vault.path()),
             GraphifyStatus::Readable {
                 newer_notes: Some(1),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn graphify_recommends_rebuild_for_one_newer_and_one_forgotten_memory() {
+        let vault = tempfile::tempdir().unwrap();
+        save_memory(vault.path(), "pilot", "The pilot uses a Cedar Beacon.").unwrap();
+        save_memory(vault.path(), "checklist", "The checklist is ready.").unwrap();
+
+        let catalog = list_saved_memories(vault.path()).unwrap();
+        let checklist = catalog
+            .notes
+            .iter()
+            .find(|note| note.name == "checklist")
+            .unwrap();
+        archive_saved_memory(vault.path(), "checklist", &checklist.version.unwrap()).unwrap();
+
+        let output = vault.path().join(MEMORY_FOLDER).join("graphify-out");
+        fs::create_dir(&output).unwrap();
+        let export = output.join("graph.json");
+        fs::write(
+            &export,
+            r#"{
+                "nodes": [
+                    {"id": 1, "source_file": "evr-pilot.md"},
+                    {"id": 2, "source_file": "evr-checklist.md"},
+                    {"id": 3, "source_file": "EVR Memory/evr-checklist.md"},
+                    {"id": 4, "source_file": "Archive/evr-other.md"}
+                ],
+                "links": []
+            }"#,
+        )
+        .unwrap();
+        fs::File::options()
+            .write(true)
+            .open(export)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000))
+            .unwrap();
+
+        assert!(matches!(
+            inspect_graphify_export(vault.path()),
+            GraphifyStatus::Readable {
+                newer_notes: Some(1),
+                missing_notes: Some(1),
+                rebuild_recommended: true,
                 ..
             }
         ));

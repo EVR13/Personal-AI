@@ -77,6 +77,20 @@ body {
   background: var(--surface);
 }
 
+#graphify-suggestion {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--line);
+}
+
+#graphify-suggestion-text {
+  margin: 0;
+}
+
 .app-name h1,
 .app-name p,
 .connection-summary {

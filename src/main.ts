@@ -27,20 +27,23 @@ async function showAppVersion(): Promise<void> {
 
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
-  const workspace = setupWorkspace();
+  const workspace = setupWorkspace(() => void refreshGraphify());
+  const onMemorySaved = (path: string): void => {
+    workspace.memorySaved(path);
+    void refreshGraphify();
+  };
+
   setupStartupSettings();
   setupAppActivitySettings();
   setupFolderRoutines();
   const reviewPreferences = setupResponsePreferences();
-  const suggestions = setupMemorySuggestions(
-    workspace.memorySaved,
-    reviewPreferences,
-  );
+  const suggestions = setupMemorySuggestions(onMemorySaved, reviewPreferences);
   setupChat(workspace.setChatBusy, suggestions);
   setupActivityQuestions(workspace.openActivityQuestion);
-  setupVaultSettings(
+
+  const refreshGraphify = setupVaultSettings(
     workspace.vaultChanged,
-    workspace.memorySaved,
+    onMemorySaved,
     suggestions.setVault,
   );
 });

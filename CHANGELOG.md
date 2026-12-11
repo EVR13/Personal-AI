@@ -39,6 +39,7 @@
 - Added targeted follow-up questions about a specific part of the latest reply.
 - Added a local Graphify export status check with graph counts and saved-memory freshness in Obsidian settings.
 - Added a guided local Graphify rebuild for approved memories with export validation before replacement.
+- Added an in-app Graphify rebuild suggestion after two distinct saved memories change or leave the active memory set.
 
 ### Changed
 

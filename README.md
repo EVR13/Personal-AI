@@ -83,6 +83,8 @@ EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in 
 
 In **Settings → Obsidian vault → Graphify export**, choose **Refresh Graphify status** to check whether EVR can read the export. EVR shows its node and link counts, modification time, and how many saved memories are newer. Rebuild the export and refresh after adding or editing memories you want included. The timestamp check helps spot changes since export. Individual chats still need a relevant approved link before EVR uses the graph.
 
+EVR suggests a rebuild when it finds at least two distinct changes against the selected vault’s readable export. It counts newer approved notes and managed note sources in the export that no longer match an active saved memory. EVR checks after saving, correcting, or forgetting a memory, when the app regains focus, and when you refresh Memory. **Review rebuild** opens the existing Settings controls. **Dismiss** hides the suggestion for that export during the current EVR session. If the vault has no eligible memories left, Settings shows the missing sources without prompting you to rebuild.
+
 ### Rebuild the local memory graph
 
 Install the Graphify version used for this workflow once in a dedicated Python environment.

@@ -153,6 +153,8 @@ EVR opens the settings database read-only, checks the selected vault with the ex
 
 Review buttons open or focus the relevant settings controls. You choose which changes to make. The report clears when Settings closes. `src-tauri/src/diagnostics.rs` owns the checks and suggested next steps. `src/diagnostics.ts` displays the report.
 
+When diagnostics observes the same saved-model issue or Graphify rebuild recommendation again after a confirmed recovery, choose **Review EVR improvement** on the finding. The review shows what EVR observed and a specific change you could make to the app. History lives in memory until EVR quits. Checking a different saved model, port, or vault starts a new history for that check. A failed model-list request or an unreadable export leaves the outcome unknown. The checks and suggestions use no chat tokens.
+
 ## Project layout
 
 - `index.html` and `src/` contain the interface.

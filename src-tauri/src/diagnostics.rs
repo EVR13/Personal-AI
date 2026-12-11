@@ -6,8 +6,15 @@ use tauri::AppHandle;
 
 use crate::connection_settings::{ConnectionSettings, read_settings, settings_database_path};
 use crate::lm_studio::detect_loaded_models;
-use crate::memory::{GraphifyStatus, inspect_graphify_export};
+use crate::memory::{GraphifyStatus, fingerprint, inspect_graphify_export};
 use crate::obsidian_vault::selected_vault_path;
+
+mod recurrence;
+
+use recurrence::{GRAPHIFY_IMPROVEMENT, History, Improvement, MODEL_IMPROVEMENT, Observation};
+
+#[derive(Default)]
+pub(crate) struct DiagnosticHistory(tokio::sync::Mutex<History>);
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +39,9 @@ pub(crate) struct Finding {
     level: Level,
     detail: String,
     suggestion: Option<&'static str>,
+    improvement: Option<Improvement>,
+    #[serde(skip)]
+    observation: Option<Observation>,
 }
 
 impl Finding {
@@ -46,6 +56,8 @@ impl Finding {
             level,
             detail: detail.into(),
             suggestion,
+            improvement: None,
+            observation: None,
         }
     }
 }
@@ -53,6 +65,7 @@ impl Finding {
 struct LocalChecks {
     findings: Vec<Finding>,
     connection: Option<ConnectionSettings>,
+    graphify_scope: Option<[u8; 32]>,
 }
 
 fn open_read_only(path: &Path) -> rusqlite::Result<Connection> {
@@ -72,6 +85,7 @@ fn unavailable_settings() -> LocalChecks {
             ),
         )],
         connection: None,
+        graphify_scope: None,
     }
 }
 
@@ -97,7 +111,14 @@ fn check_local_settings(path: &Path) -> LocalChecks {
         ));
     }
 
-    match selected_vault_path(&database) {
+    let selected_vault = selected_vault_path(&database);
+    let graphify_scope = selected_vault
+        .as_ref()
+        .ok()
+        .and_then(|vault| vault.as_deref())
+        .map(|path| fingerprint(&[path.as_bytes()]));
+
+    match selected_vault {
         Ok(Some(vault)) => {
             let path = Path::new(&vault);
             if path.is_dir() {
@@ -134,37 +155,57 @@ fn check_local_settings(path: &Path) -> LocalChecks {
     LocalChecks {
         findings,
         connection,
+        graphify_scope,
     }
 }
 
 fn model_finding(saved_id: &str, loaded: Result<Vec<String>, String>) -> Finding {
-    let (level, detail, suggestion): (_, String, _) = match loaded {
+    let (level, detail, suggestion, observation): (_, String, _, _) = match loaded {
         Ok(ids) if ids.iter().any(|id| id == saved_id) => (
             Level::Ready,
             "LM Studio lists the saved chat model as loaded.".into(),
             None,
+            Some(Observation::Healthy),
         ),
         Ok(ids) if ids.is_empty() => (
             Level::Review,
             "LM Studio responded. It has no loaded chat models.".into(),
             Some("Load a chat model in LM Studio, then use Detect loaded models in EVR."),
+            Some(Observation::Issue),
         ),
         Ok(_) => (
             Level::Review,
             "LM Studio is reachable, but the saved chat model is absent from its loaded model list.".into(),
             Some("Load the saved model or use Detect loaded models to review the available choices."),
+            Some(Observation::Issue),
         ),
         Err(detail) => (
             Level::Review,
             detail,
             Some("Review the saved LM Studio connection and run diagnostics again."),
+            None,
         ),
     };
 
-    Finding::new(Area::LmStudio, level, detail, suggestion)
+    let mut finding = Finding::new(Area::LmStudio, level, detail, suggestion);
+    finding.observation = observation;
+    finding
 }
 
 fn graphify_finding(status: GraphifyStatus) -> Finding {
+    let observation = match &status {
+        GraphifyStatus::Readable {
+            rebuild_recommended: true,
+            ..
+        } => Some(Observation::Issue),
+        GraphifyStatus::Readable {
+            newer_notes: Some(0),
+            missing_notes: Some(0),
+            ..
+        } => Some(Observation::Healthy),
+        _ => None,
+    };
+
     let (level, detail, suggestion): (_, String, _) = match status {
         GraphifyStatus::Missing => (
             Level::Info,
@@ -233,14 +274,26 @@ fn graphify_finding(status: GraphifyStatus) -> Finding {
         ),
     };
 
-    Finding::new(Area::Graphify, level, detail, suggestion)
+    let mut finding = Finding::new(Area::Graphify, level, detail, suggestion);
+    finding.observation = observation;
+    finding
 }
 
 #[tauri::command]
-pub(crate) async fn run_diagnostics(app: AppHandle) -> Result<Vec<Finding>, String> {
+pub(crate) async fn run_diagnostics(
+    app: AppHandle,
+    state: tauri::State<'_, DiagnosticHistory>,
+) -> Result<Vec<Finding>, String> {
+    // Keep separate diagnostic runs from recording observations out of order.
+    let mut history = state
+        .0
+        .try_lock()
+        .map_err(|_| "A diagnostic check is still running. Try again in a moment.".to_owned())?;
+
     let LocalChecks {
         mut findings,
         connection,
+        graphify_scope,
     } = tauri::async_runtime::spawn_blocking(move || match settings_database_path(&app) {
         Ok(path) => check_local_settings(&path),
         Err(_) => unavailable_settings(),
@@ -248,9 +301,26 @@ pub(crate) async fn run_diagnostics(app: AppHandle) -> Result<Vec<Finding>, Stri
     .await
     .map_err(|_| "Could not finish the local diagnostics.".to_owned())?;
 
+    let model_scope = connection
+        .as_ref()
+        .map(|settings| fingerprint(&[&settings.port.to_le_bytes(), settings.model.as_bytes()]));
+
     if let Some(settings) = connection {
         let loaded = detect_loaded_models(settings.port).await;
         findings.insert(1, model_finding(&settings.model, loaded));
+    }
+
+    history.model.select(model_scope);
+    history.graphify.select(graphify_scope);
+
+    for finding in &mut findings {
+        finding.improvement = match &finding.area {
+            Area::LmStudio if history.model.observe(finding.observation) => Some(MODEL_IMPROVEMENT),
+            Area::Graphify if history.graphify.observe(finding.observation) => {
+                Some(GRAPHIFY_IMPROVEMENT)
+            }
+            _ => None,
+        };
     }
 
     Ok(findings)
@@ -300,5 +370,12 @@ mod tests {
         assert_eq!(missing.level, Level::Review);
         assert!(missing.suggestion.is_some());
         assert!(!missing.detail.contains("other-model"));
+
+        assert_eq!(ready.observation, Some(Observation::Healthy));
+        assert_eq!(missing.observation, Some(Observation::Issue));
+
+        let failed = model_finding("saved-model", Err("Could not connect.".into()));
+        assert_eq!(failed.level, Level::Review);
+        assert_eq!(failed.observation, None);
     }
 }

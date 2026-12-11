@@ -8,6 +8,11 @@ type Finding = {
   level: Level;
   detail: string;
   suggestion: string | null;
+  improvement: {
+    title: string;
+    evidence: string;
+    proposal: string;
+  } | null;
 };
 
 const AREA_NAMES: Record<Area, string> = {
@@ -68,6 +73,24 @@ function renderFinding(finding: Finding): HTMLLIElement {
     item.append(review);
   }
 
+  if (finding.improvement) {
+    const review = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Review EVR improvement";
+
+    const title = document.createElement("h4");
+    title.textContent = finding.improvement.title;
+
+    const evidence = document.createElement("p");
+    evidence.textContent = finding.improvement.evidence;
+
+    const proposal = document.createElement("p");
+    proposal.textContent = finding.improvement.proposal;
+
+    review.append(summary, title, evidence, proposal);
+    item.append(review);
+  }
+
   return item;
 }
 
@@ -111,10 +134,19 @@ export function setupDiagnostics(): void {
       status.textContent = needsReview
         ? `Checks complete. ${needsReview} ${needsReview === 1 ? "item needs" : "items need"} review.`
         : "Checks complete.";
-    } catch {
+
+      const improvements = findings.filter(
+        (finding) => finding.improvement !== null,
+      ).length;
+      if (improvements > 0) {
+        status.textContent += ` ${improvements} EVR ${improvements === 1 ? "improvement" : "improvements"} to review.`;
+      }
+    } catch (error: unknown) {
       if (request === revision && dialog.open) {
         status.textContent =
-          "Could not complete diagnostics. Try Run diagnostics again.";
+          typeof error === "string"
+            ? error
+            : "Could not complete diagnostics. Try Run diagnostics again.";
       }
     } finally {
       if (request === revision) run.removeAttribute("aria-disabled");

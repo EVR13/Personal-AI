@@ -42,6 +42,7 @@
 - Added an in-app Graphify rebuild suggestion after two distinct saved memories change or leave the active memory set.
 - Added opt-in Windows reminders for stale Graphify exports while EVR is in the tray, with duplicate suppression across restarts.
 - Added read-only diagnostics for EVR settings, LM Studio, the selected vault, and Graphify, with explanations and suggested next steps for review.
+- Added read-only diagnostics for EVR settings, LM Studio, the selected vault, and Graphify, with explanations and suggested next steps for review.
 
 ### Changed
 

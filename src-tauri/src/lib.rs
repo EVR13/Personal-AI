@@ -40,6 +40,7 @@ pub fn run() {
         .manage(app_activity::AppActivity::default())
         .manage(app_activity::notifications::ActivityNotifications::default())
         .manage(chat_control::ActiveChat::default())
+        .manage(diagnostics::DiagnosticHistory::default())
         .manage(folder_routines::RoutineDraft::default())
         .manage(memory::graphify_rebuild::RebuildState::default())
         .manage(memory::graphify_notifications::GraphifyNotifications::default())

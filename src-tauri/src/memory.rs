@@ -289,7 +289,7 @@ fn memory_fact(text: &str, name: &str) -> Option<String> {
     Some(lines.collect::<Vec<_>>().join("\n"))
 }
 
-fn fingerprint(parts: &[&[u8]]) -> [u8; 32] {
+pub(crate) fn fingerprint(parts: &[&[u8]]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     for part in parts {
         hasher.update(*part);

@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { setupActivityQuestions } from "./activity-questions";
 import { setupAppActivitySettings } from "./app-activity-settings";
 import { setupChat } from "./chat";
+import { setupDiagnostics } from "./diagnostics";
 import { setupFolderRoutines } from "./folder-routines";
 import { setupMemorySuggestions } from "./memory-suggestions";
 import { setupResponsePreferences } from "./response-preferences";
@@ -36,6 +37,7 @@ window.addEventListener("DOMContentLoaded", () => {
   setupStartupSettings();
   setupAppActivitySettings();
   setupFolderRoutines();
+  setupDiagnostics();
   const reviewPreferences = setupResponsePreferences();
   const suggestions = setupMemorySuggestions(onMemorySaved, reviewPreferences);
   setupChat(workspace.setChatBusy, suggestions);

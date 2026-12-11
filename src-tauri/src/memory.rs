@@ -455,7 +455,7 @@ fn graphify_neighbor(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
-enum GraphifyStatus {
+pub(crate) enum GraphifyStatus {
     Missing,
     Unavailable,
     Invalid,
@@ -532,7 +532,7 @@ fn graphify_freshness(
     })
 }
 
-fn inspect_graphify_export(vault: &Path) -> GraphifyStatus {
+pub(crate) fn inspect_graphify_export(vault: &Path) -> GraphifyStatus {
     let (folder, file) = match open_graphify_export(vault) {
         Ok(Some(export)) => export,
         Ok(None) => return GraphifyStatus::Missing,

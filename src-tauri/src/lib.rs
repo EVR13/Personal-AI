@@ -6,6 +6,7 @@ mod chat_stream;
 mod connection_settings;
 #[cfg(windows)]
 mod desktop_tray;
+mod diagnostics;
 mod folder_routines;
 mod graphify;
 mod lm_studio;
@@ -44,6 +45,7 @@ pub fn run() {
         .manage(memory::graphify_notifications::GraphifyNotifications::default())
         .invoke_handler(tauri::generate_handler![
             greet,
+            diagnostics::run_diagnostics,
             app_activity::load_app_activity,
             app_activity::set_app_activity_tracking,
             app_activity::load_activity_pattern,

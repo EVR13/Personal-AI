@@ -121,16 +121,22 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
     transaction.commit().map_err(database_error)
 }
 
-pub(crate) fn open_database(app: &AppHandle) -> Result<Connection, String> {
-    let directory = app
-        .path()
+pub(crate) fn settings_database_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
         .app_local_data_dir()
-        .map_err(|error| format!("Could not locate EVR app data. {error}"))?;
-    std::fs::create_dir_all(&directory)
+        .map(|directory| directory.join("evr-settings.sqlite3"))
+        .map_err(|error| format!("Could not locate EVR app data. {error}"))
+}
+
+pub(crate) fn open_database(app: &AppHandle) -> Result<Connection, String> {
+    let path = settings_database_path(app)?;
+    let directory = path
+        .parent()
+        .ok_or_else(|| "Could not locate the EVR app data folder.".to_owned())?;
+    std::fs::create_dir_all(directory)
         .map_err(|error| format!("Could not create the EVR app data folder. {error}"))?;
 
-    let mut connection =
-        Connection::open(directory.join("evr-settings.sqlite3")).map_err(database_error)?;
+    let mut connection = Connection::open(path).map_err(database_error)?;
     migrate(&mut connection)?;
     Ok(connection)
 }

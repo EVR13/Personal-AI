@@ -332,12 +332,42 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
+#diagnostics-settings,
 #app-activity-settings,
 #windows-startup-settings,
 #vault-settings,
 #memory-form {
   margin-block-start: 0.75rem;
   border-block-start: 1px solid var(--line);
+}
+
+#diagnostics-status:empty {
+  display: none;
+}
+
+#diagnostics-results {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#diagnostics-results li {
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  overflow-wrap: anywhere;
+}
+
+#diagnostics-results h4,
+#diagnostics-results p {
+  margin: 0;
+}
+
+#diagnostics-results p,
+#diagnostics-results button {
+  margin-block-start: 0.35rem;
 }
 
 #app-activity-help,

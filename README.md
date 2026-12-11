@@ -145,6 +145,14 @@ Choose **Run** beside an approved routine to open its saved folder in File Explo
 
 Use **Add checklist** or **Replace checklist** to choose a Markdown note from the connected Obsidian vault. Review the full folder and note paths in the confirmation and choose **Approve checklist**. Obsidian must already know the vault. **Run** verifies both locations, then requests the folder in File Explorer and the checklist in a new Obsidian tab. If the vault is disconnected or the note is missing, EVR stops before requesting either app. Editing the checklist contents keeps the path approval. Replacing the checklist path requires a new confirmation.
 
+## Read-only diagnostics
+
+Open **Settings → Diagnostics → Run diagnostics** to check EVR’s saved settings, LM Studio’s loaded chat models, the selected vault, and the Graphify export. The results describe the saved configuration at the time of the check. Save any intended settings changes before running it again.
+
+EVR opens the settings database read-only, checks the selected vault with the existing memory rules, and makes a bounded local model-list request. A loaded model result confirms that the model appears in the list. Use a regular chat message to verify generation. The report omits note contents, vault paths, model IDs, and credentials.
+
+Review buttons open or focus the relevant settings controls. You choose which changes to make. The report clears when Settings closes. `src-tauri/src/diagnostics.rs` owns the checks and suggested next steps. `src/diagnostics.ts` displays the report.
+
 ## Project layout
 
 - `index.html` and `src/` contain the interface.

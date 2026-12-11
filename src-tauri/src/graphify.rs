@@ -135,6 +135,58 @@ pub(crate) fn graph_summary(
     })
 }
 
+pub(crate) fn approved_note_pairs(
+    reader: impl Read,
+    folder: &Path,
+    paths: &[&str],
+) -> Result<Vec<[String; 2]>, GraphReadError> {
+    let graph = read_graph(reader)?;
+    let mut sources = HashMap::new();
+
+    for &path in paths {
+        let Some((_, filename)) = path.rsplit_once('/') else {
+            continue;
+        };
+        sources.insert(source_key(filename), path);
+        sources.insert(source_key(path), path);
+        sources.insert(source_key(&folder.join(filename).to_string_lossy()), path);
+    }
+
+    let nodes: HashMap<_, _> = graph
+        .nodes
+        .into_iter()
+        .filter_map(|node| {
+            let key = source_key(node.source_file.as_deref()?);
+            Some((node.id, *sources.get(&key)?))
+        })
+        .collect();
+
+    let mut pairs = std::collections::BTreeSet::new();
+    for link in graph.links {
+        let (Some(&left), Some(&right)) = (nodes.get(&link.source), nodes.get(&link.target)) else {
+            continue;
+        };
+        let Some(relation) = link.relation else {
+            continue;
+        };
+
+        if left == right
+            || !matches!(link.confidence.as_deref(), Some("EXTRACTED" | "INFERRED"))
+            || relation.is_empty()
+            || relation.len() > 48
+            || !relation
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            continue;
+        }
+
+        pairs.insert([left.min(right).to_owned(), left.max(right).to_owned()]);
+    }
+
+    Ok(pairs.into_iter().collect())
+}
+
 pub(crate) fn linked_memory(
     reader: impl Read,
     folder: &Path,

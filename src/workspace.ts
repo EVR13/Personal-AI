@@ -22,7 +22,17 @@ function element<T extends HTMLElement>(selector: string): T {
   return found;
 }
 
-export function setupWorkspace(checkGraphify: () => void) {
+export function setupWorkspace(
+  checkGraphify: () => void,
+  refreshGraph: (reset: boolean) => void,
+) {
+  const graphView = element<HTMLElement>("#graph-view");
+  const graphButton = element<HTMLButtonElement>("#show-graph");
+  const graphHeading = element<HTMLHeadingElement>("#graph-heading");
+  const graphControls = element<HTMLElement>("#graph-controls");
+  const graphSearch = element<HTMLInputElement>("#graph-search");
+  const menu = element<HTMLDetailsElement>("#workspace-menu");
+  const assess = element<HTMLInputElement>("#chat-assess");
   const chatView = element<HTMLElement>("#chat-view");
   const memoryView = element<HTMLElement>("#memory-view");
   const chatButton = element<HTMLButtonElement>("#show-chat");
@@ -144,15 +154,30 @@ export function setupWorkspace(checkGraphify: () => void) {
     }
   }
 
-  function showView(memory: boolean, focusComposer = true): void {
-    chatView.hidden = memory;
+  function showView(
+    view: "graph" | "chat" | "memory",
+    focus = true,
+    preferredPath?: string,
+  ): void {
+    const graph = view === "graph";
+    const memory = view === "memory";
+    graphView.hidden = !graph;
+    graphControls.hidden = !graph;
+    graphSearch.hidden = !graph;
     memoryView.hidden = !memory;
-    chatButton.setAttribute("aria-pressed", String(!memory));
+    chatView.hidden = view !== "chat";
+    graphButton.setAttribute("aria-pressed", String(graph));
     memoryButton.setAttribute("aria-pressed", String(memory));
-    if (memory) {
-      memoryHeading.focus();
-      void refresh();
-    } else if (focusComposer) {
+    chatButton.setAttribute("aria-pressed", String(view === "chat"));
+    menu.open = false;
+
+    if (graph) {
+      if (focus) graphHeading.focus();
+      refreshGraph(false);
+    } else if (memory) {
+      if (focus) memoryHeading.focus();
+      void refresh(preferredPath);
+    } else if (focus) {
       input.focus();
     }
   }
@@ -319,8 +344,12 @@ export function setupWorkspace(checkGraphify: () => void) {
     }
   });
 
-  chatButton.addEventListener("click", () => showView(false));
-  memoryButton.addEventListener("click", () => showView(true));
+  graphButton.addEventListener("click", () => showView("graph"));
+  chatButton.addEventListener("click", () => showView("chat"));
+  memoryButton.addEventListener("click", () => showView("memory"));
+  element<HTMLButtonElement>("#open-chat").addEventListener("click", () =>
+    showView("chat"),
+  );
   refreshButton.addEventListener("click", () => {
     void refresh();
     checkGraphify();
@@ -329,18 +358,45 @@ export function setupWorkspace(checkGraphify: () => void) {
     if (selection) {
       noteInput.value = selection.path;
       noteInput.dispatchEvent(new Event("input"));
-      showView(false);
+      showView("chat");
     }
   });
 
   return {
+    openGraphMemory(path: string): void {
+      showView("memory", true, path);
+    },
+    draftGraphQuestion(text: string, notePath: string | null): string | null {
+      if (
+        input.readOnly ||
+        input.value.trim() ||
+        noteInput.value.trim() ||
+        assess.checked
+      ) {
+        return "Finish or clear the current Chat draft first.";
+      }
+      if (
+        text.length > input.maxLength ||
+        (notePath?.length ?? 0) > noteInput.maxLength
+      ) {
+        return "This draft exceeds Chat’s length limit. Shorten the question and retry.";
+      }
+      input.value = text;
+      noteInput.value = notePath ?? "";
+      noteInput.dispatchEvent(new Event("input"));
+      chatStatus.textContent = "Draft ready to review and send.";
+      showView("chat");
+      return null;
+    },
     openActivityQuestion(): void {
-      showView(false, false);
+      showView("chat", false);
     },
     setChatBusy(busy: boolean): void {
+      graphButton.disabled = busy;
       memoryButton.disabled = busy;
     },
     vaultChanged(): void {
+      refreshGraph(true);
       ++revision;
       notes = [];
       selection = undefined;
@@ -361,6 +417,7 @@ export function setupWorkspace(checkGraphify: () => void) {
       }
     },
     memorySaved(path: string): void {
+      if (!graphView.hidden) refreshGraph(false);
       if (!memoryView.hidden) {
         void refresh(path);
       }

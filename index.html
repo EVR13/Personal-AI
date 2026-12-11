@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/graph-workspace.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EVR</title>
     <script type="module" src="/src/main.ts" defer></script>
@@ -10,16 +11,82 @@
 
   <body>
     <header class="toolbar">
-      <div class="app-name">
-        <h1>EVR</h1>
-        <p id="app-version" role="status">Loading version…</p>
+      <div class="evr-brand">
+        <details id="workspace-menu">
+          <summary>Menu</summary>
+          <div class="workspace-menu-panel">
+            <nav aria-label="Workspace">
+              <button
+                id="show-graph"
+                type="button"
+                aria-controls="graph-view"
+                aria-pressed="true"
+              >
+                Graph
+              </button>
+              <button
+                id="show-chat"
+                type="button"
+                aria-controls="chat-view"
+                aria-pressed="false"
+              >
+                Chat
+              </button>
+              <button
+                id="show-memory"
+                type="button"
+                aria-controls="memory-view"
+                aria-pressed="false"
+              >
+                Memory
+              </button>
+            </nav>
+            <p id="app-version" role="status">Loading version…</p>
+            <p id="active-connection" class="connection-summary">
+              Loading LM Studio settings…
+            </p>
+          </div>
+        </details>
+        <h1><span class="evr-mark" aria-hidden="true"></span>EVR</h1>
       </div>
-      <p id="active-connection" class="connection-summary">
-        Loading LM Studio settings…
-      </p>
-      <button id="connection-open" type="button" aria-haspopup="dialog">
-        Settings
-      </button>
+
+      <div
+        id="graph-controls"
+        class="graph-controls"
+        role="group"
+        aria-label="Graph controls"
+      >
+        <button id="graph-zoom-out" type="button" aria-label="Zoom out">
+          −
+        </button>
+        <button id="graph-zoom-in" type="button" aria-label="Zoom in">+</button>
+        <button id="graph-fit" type="button">Fit</button>
+        <select id="graph-filter" aria-label="Filter graph">
+          <option value="all">All records</option>
+          <option value="linked">Linked memories</option>
+          <option value="saved">Saved memories</option>
+          <option value="routines">Routines</option>
+        </select>
+      </div>
+
+      <div class="evr-actions">
+        <input
+          id="graph-search"
+          type="search"
+          aria-label="Search graph records"
+          placeholder="Search graph"
+        />
+        <button id="open-chat" class="primary" type="button">Ask EVR</button>
+        <button
+          id="connection-open"
+          type="button"
+          aria-label="EVR local settings"
+          aria-haspopup="dialog"
+          title="EVR local settings"
+        >
+          <span aria-hidden="true">E</span>
+        </button>
+      </div>
 
       <section
         id="graphify-suggestion"
@@ -43,26 +110,94 @@
     </header>
 
     <div class="shell">
-      <nav class="view-rail" aria-label="Workspace">
-        <button
-          id="show-chat"
-          type="button"
-          aria-controls="chat-view"
-          aria-pressed="true"
-        >
-          Chat
-        </button>
-        <button
-          id="show-memory"
-          type="button"
-          aria-controls="memory-view"
-          aria-pressed="false"
-        >
-          Memory
-        </button>
-      </nav>
       <main class="workspace-content">
-        <section id="chat-view" class="workspace" aria-label="Local chat">
+        <section id="graph-view" aria-labelledby="graph-heading">
+          <div class="graph-map">
+            <div class="graph-map-heading">
+              <h2 id="graph-heading" tabindex="-1">Workspace graph</h2>
+              <button id="graph-refresh" type="button">Refresh</button>
+            </div>
+            <p id="graph-status" role="status"></p>
+            <div
+              id="graph-viewport"
+              tabindex="0"
+              role="region"
+              aria-label="Relationship graph. Scroll or drag to pan."
+            >
+              <div id="graph-space">
+                <div id="graph-plane">
+                  <svg
+                    id="graph-lines"
+                    aria-hidden="true"
+                    focusable="false"
+                  ></svg>
+                  <div id="graph-nodes"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="graph-desktop">
+            <section id="graph-inspector" aria-labelledby="graph-record-title">
+              <div class="graph-record-heading">
+                <p id="graph-record-category"></p>
+                <button id="graph-close-sheet" type="button">Close</button>
+              </div>
+              <h2 id="graph-record-title">EVR workspace</h2>
+              <div class="graph-record-meta">
+                <span id="graph-record-status" class="graph-badge"></span>
+                <span id="graph-record-date"></span>
+                <button id="graph-record-open" type="button" hidden>
+                  Details
+                </button>
+              </div>
+
+              <section
+                class="graph-feature"
+                aria-label="Recently edited memories"
+              >
+                <div>
+                  <p>Notes edited in the past 7 days</p>
+                  <strong id="graph-edits">0</strong>
+                  <span id="graph-today" class="graph-badge"></span>
+                </div>
+                <div
+                  id="graph-chart"
+                  role="img"
+                  aria-label="Notes by latest edit date"
+                ></div>
+              </section>
+
+              <dl id="graph-metrics"></dl>
+              <p id="graph-insight" hidden></p>
+
+              <form id="graph-question" hidden>
+                <label for="graph-question-text">Ask about this record</label>
+                <div>
+                  <input
+                    id="graph-question-text"
+                    maxlength="1600"
+                    placeholder="Write a question…"
+                    required
+                  />
+                  <button class="primary" type="submit">Draft in Chat</button>
+                </div>
+                <p id="graph-question-status" role="status"></p>
+              </form>
+            </section>
+          </div>
+          <dialog
+            id="graph-sheet"
+            aria-labelledby="graph-record-title"
+          ></dialog>
+        </section>
+
+        <section
+          id="chat-view"
+          class="workspace"
+          aria-label="Local chat"
+          hidden
+        >
           <section
             id="chat-transcript"
             class="transcript"

@@ -4,6 +4,7 @@ import { setupAppActivitySettings } from "./app-activity-settings";
 import { setupChat } from "./chat";
 import { setupDiagnostics } from "./diagnostics";
 import { setupFolderRoutines } from "./folder-routines";
+import { setupGraphWorkspace } from "./graph-workspace";
 import { setupMemorySuggestions } from "./memory-suggestions";
 import { setupResponsePreferences } from "./response-preferences";
 import { setupStartupSettings } from "./startup-settings";
@@ -28,7 +29,14 @@ async function showAppVersion(): Promise<void> {
 
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
-  const workspace = setupWorkspace(() => void refreshGraphify());
+  const workspace = setupWorkspace(
+    () => void refreshGraphify(),
+    (reset) => void dashboard.refresh(reset),
+  );
+  const dashboard = setupGraphWorkspace(
+    workspace.draftGraphQuestion,
+    workspace.openGraphMemory,
+  );
   const onMemorySaved = (path: string): void => {
     workspace.memorySaved(path);
     void refreshGraphify();
@@ -48,4 +56,6 @@ window.addEventListener("DOMContentLoaded", () => {
     onMemorySaved,
     suggestions.setVault,
   );
+
+  void dashboard.refresh();
 });

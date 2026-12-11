@@ -72,6 +72,7 @@ pub fn run() {
             memory::remember_fact,
             memory::list_memories,
             memory::load_graphify_status,
+            memory::graph_workspace::load_workspace_graph,
             memory::graphify_notifications::load_graphify_notifications,
             memory::graphify_notifications::set_graphify_notifications,
             memory::graphify_rebuild::prepare_graphify_rebuild,

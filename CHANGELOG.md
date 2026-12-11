@@ -46,6 +46,7 @@
 
 ### Changed
 
+- Opened EVR to a dark graph workspace with approved memories, verified Graphify links, saved routines, and record-aware Chat drafts.
 - Replaced the starter screen with a scrollable chat exchange, a persistent composer, and a dedicated LM Studio settings dialog.
 - Centered the EVR window at startup.
 - Changed the chat composer to send on Enter and add a line on Shift+Enter.

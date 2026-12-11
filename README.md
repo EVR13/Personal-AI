@@ -79,7 +79,9 @@ In Chat, select **Assess with notes** to ask EVR what the evidence supports, wha
 
 Open **Settings** and use **Choose vault folder** under **Obsidian vault**. Select the root folder of your vault. EVR stores the selected path in its local settings database. **Disconnect vault** clears the saved path and leaves your vault files in place. To reference a note, enter its vault-relative Markdown path in the composer. EVR includes up to 4 KiB of text from the beginning of that note and shows its path on the completed reply.
 
-Chat opens first. Open **Memory** to browse saved facts, preview a note, or use **Remember a fact** to create a new Markdown file in the selected vault’s `EVR Memory` folder. **Use in chat** attaches the selected note to your draft. **Refresh** reads changes made in Obsidian. The list recognizes EVR’s managed note format in that folder.
+The workspace graph opens first. Browse linked memories, other saved memories, and routines. Drag the graph to pan, use the zoom and Fit controls, or search by record title. Select a record to inspect it. On narrow windows, record details open in a bottom sheet. The chart counts the latest edit dates of the current approved notes across seven days.
+
+**Draft in Chat** creates an editable question with the selected memory attached or the selected routine named in the draft. Use **Ask EVR** to open Chat directly. Open **Menu → Memory** to browse, correct, forget, or remember facts. **Use in chat** attaches the selected note to your draft. **Refresh** reads changes made in Obsidian.
 
 For ordinary chat, EVR can automatically include up to two relevant facts from the selected vault’s `EVR Memory` folder. It matches keywords locally, caps the serialized memory context at 1,200 bytes, and shows the included note paths on the completed reply. An explicitly attached note takes precedence. Corrected facts are read from disk on the next send, and forgotten notes are outside the active memory list.
 

@@ -38,6 +38,7 @@
 - Added short follow-up questions that use the latest completed reply as context.
 - Added targeted follow-up questions about a specific part of the latest reply.
 - Added a local Graphify export status check with graph counts and saved-memory freshness in Obsidian settings.
+- Added a guided local Graphify rebuild for approved memories with export validation before replacement.
 
 ### Changed
 

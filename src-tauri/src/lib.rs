@@ -40,6 +40,7 @@ pub fn run() {
         .manage(app_activity::notifications::ActivityNotifications::default())
         .manage(chat_control::ActiveChat::default())
         .manage(folder_routines::RoutineDraft::default())
+        .manage(memory::graphify_rebuild::RebuildState::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             app_activity::load_app_activity,
@@ -67,6 +68,9 @@ pub fn run() {
             memory::remember_fact,
             memory::list_memories,
             memory::load_graphify_status,
+            memory::graphify_rebuild::prepare_graphify_rebuild,
+            memory::graphify_rebuild::apply_graphify_rebuild,
+            memory::graphify_rebuild::discard_graphify_rebuild,
             memory::correct_memory,
             memory::forget_memory
         ])

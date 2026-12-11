@@ -83,6 +83,46 @@ EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in 
 
 In **Settings → Obsidian vault → Graphify export**, choose **Refresh Graphify status** to check whether EVR can read the export. EVR shows its node and link counts, modification time, and how many saved memories are newer. Rebuild the export and refresh after adding or editing memories you want included. The timestamp check helps spot changes since export. Individual chats still need a relevant approved link before EVR uses the graph.
 
+### Rebuild the local memory graph
+
+Install the Graphify version used for this workflow once in a dedicated Python environment.
+
+```powershell
+$evrGraphEnv = Join-Path $env:LOCALAPPDATA 'EVR-Graphify'
+py -3 -m venv $evrGraphEnv
+$evrGraphPython = Join-Path $evrGraphEnv 'Scripts\python.exe'
+& $evrGraphPython -m pip install 'graphifyy[openai]==0.9.126'
+```
+
+Start LM Studio, load the saved model, and choose **Settings → Obsidian vault → Graphify export → Rebuild Graphify export → Prepare rebuild**. EVR copies eligible approved memories into a temporary folder. Use the prepared folder, port, and model displayed in Settings. Run this block in a separate PowerShell tab so the local endpoint settings stay in that tab.
+
+```powershell
+$evrGraphPython = Join-Path $env:LOCALAPPDATA 'EVR-Graphify\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $evrGraphPython -PathType Leaf)) {
+    throw 'Install Graphify in the EVR-Graphify environment first.'
+}
+
+$evrStage = Read-Host 'Paste the prepared folder shown in EVR'
+$evrPort = [uint16](Read-Host 'Enter the LM Studio port shown in EVR')
+$evrModel = Read-Host 'Paste the model ID shown in EVR'
+$env:OPENAI_BASE_URL = "http://127.0.0.1:$evrPort/v1"
+$env:OPENAI_API_KEY = if ($env:EVR_LM_STUDIO_TOKEN) { $env:EVR_LM_STUDIO_TOKEN } else { 'local' }
+$env:NO_PROXY = '127.0.0.1,localhost'
+
+Push-Location -LiteralPath $evrStage -ErrorAction Stop
+try {
+    & $evrGraphPython -m graphify extract . --backend openai --model $evrModel --max-concurrency 1 --no-cluster
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Graphify failed. Check its output before trying again.'
+    }
+    Get-Item -LiteralPath '.\graphify-out\graph.json' -ErrorAction Stop
+} finally {
+    Pop-Location
+}
+```
+
+After Graphify succeeds, choose **Apply rebuilt export**. EVR checks the file format, the 1 MiB size limit, source coverage, and whether the saved memories changed since preparation. It replaces the previous export only after those checks succeed. A missing source can mean the local model skipped a note. Review the Graphify output or retry with another loaded local model. Use **Discard rebuild** to remove the temporary copy after Graphify has stopped.
+
 After a regular chat, EVR may suggest one preference, tool choice, or routine. With a vault selected, open **Review** to edit the name and wording, then choose **Save memory** to create the note. **Dismiss** clears the suggestion for the current session.
 
 Direct phrase matches use zero extra model requests. For an unmatched short message that looks like a lasting reply preference, EVR can check it after the reply with one extra local LM Studio request. The check has a 12-second timeout and a 96-token output cap. It uses only the current user message as evidence. Notes assessments, explicit attachments, temporary requests, and messages with an opt-out such as “Do not save this” skip the extra check. Sending another message cancels EVR’s pending check. The chat status displays separate counts when LM Studio reports token usage for the check.

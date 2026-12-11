@@ -49,7 +49,7 @@ pub(crate) enum GraphReadError {
     TooLarge,
 }
 
-fn read_graph(reader: impl Read) -> Result<Graph, GraphReadError> {
+fn read_graph_bytes(reader: impl Read) -> Result<Vec<u8>, GraphReadError> {
     let mut bytes = Vec::new();
     reader
         .take((MAX_GRAPH_BYTES + 1) as u64)
@@ -58,9 +58,46 @@ fn read_graph(reader: impl Read) -> Result<Graph, GraphReadError> {
     if bytes.len() > MAX_GRAPH_BYTES {
         return Err(GraphReadError::TooLarge);
     }
+    Ok(bytes)
+}
 
-    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+fn parse_graph(bytes: &[u8]) -> Result<Graph, GraphReadError> {
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     serde_json::from_slice(json).map_err(|_| GraphReadError::Invalid)
+}
+
+fn read_graph(reader: impl Read) -> Result<Graph, GraphReadError> {
+    parse_graph(&read_graph_bytes(reader)?)
+}
+
+pub(crate) fn read_rebuilt_export(
+    reader: impl Read,
+    filenames: impl IntoIterator<Item = String>,
+) -> Result<Vec<u8>, String> {
+    use std::collections::HashSet;
+
+    let bytes = read_graph_bytes(reader).map_err(|error| match error {
+        GraphReadError::TooLarge => "The rebuilt export exceeds EVR’s 1 MiB limit.",
+        _ => "Could not read the rebuilt export.",
+    })?;
+    let graph = parse_graph(&bytes).map_err(|_| "The rebuilt export has an invalid format.")?;
+
+    let sources: HashSet<_> = graph
+        .nodes
+        .iter()
+        .filter_map(|node| node.source_file.as_deref())
+        .map(source_key)
+        .collect();
+
+    for filename in filenames {
+        if !sources.contains(&source_key(&filename)) {
+            return Err(format!(
+                "The rebuilt export is missing {filename}. Check the Graphify output and run it again."
+            ));
+        }
+    }
+
+    Ok(bytes)
 }
 
 pub(crate) fn graph_counts(reader: impl Read) -> Result<(usize, usize), GraphReadError> {

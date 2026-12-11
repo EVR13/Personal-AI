@@ -11,6 +11,13 @@ type GraphifyReport = { vault: string } & (
     }
 );
 
+type GraphifyRebuild = {
+  folder: string;
+  notes: number;
+  port: number;
+  model: string;
+};
+
 function describeGraphifyExport(report: GraphifyReport): string {
   if (report.state !== "readable") {
     return {
@@ -67,6 +74,22 @@ export function setupVaultSettings(
   const graphifyStatus = document.querySelector<HTMLParagraphElement>(
     "#vault-graphify-status",
   );
+  const graphifyPrepare = document.querySelector<HTMLButtonElement>(
+    "#vault-graphify-prepare",
+  );
+  const graphifyApply = document.querySelector<HTMLButtonElement>(
+    "#vault-graphify-apply",
+  );
+  const graphifyDiscard = document.querySelector<HTMLButtonElement>(
+    "#vault-graphify-discard",
+  );
+  const graphifyRebuildStatus = document.querySelector<HTMLParagraphElement>(
+    "#vault-graphify-rebuild-status",
+  );
+  const graphifyInstructions = document.querySelector<HTMLPreElement>(
+    "#vault-graphify-instructions",
+  );
+
   const memoryForm = document.querySelector<HTMLFormElement>("#memory-form");
   const memoryFields =
     document.querySelector<HTMLFieldSetElement>("#memory-fields");
@@ -85,6 +108,11 @@ export function setupVaultSettings(
     !status ||
     !graphifyRefresh ||
     !graphifyStatus ||
+    !graphifyPrepare ||
+    !graphifyApply ||
+    !graphifyDiscard ||
+    !graphifyRebuildStatus ||
+    !graphifyInstructions ||
     !memoryForm ||
     !memoryFields ||
     !memoryName ||
@@ -103,6 +131,24 @@ export function setupVaultSettings(
   });
 
   let selectedPath: string | null = null;
+
+  let rebuild: { vault: string; instructions: GraphifyRebuild } | null = null;
+
+  const showRebuild = (busy: boolean): void => {
+    const instructions =
+      rebuild?.vault === selectedPath ? rebuild.instructions : null;
+    graphifyPrepare.disabled = busy || selectedPath === null;
+    graphifyApply.disabled = busy || instructions === null;
+    graphifyDiscard.disabled = busy || rebuild === null;
+    graphifyInstructions.hidden = instructions === null;
+    graphifyInstructions.textContent = instructions
+      ? [
+          `Prepared folder: ${instructions.folder}`,
+          `LM Studio port: ${instructions.port}`,
+          `Model ID: ${instructions.model}`,
+        ].join("\n")
+      : "";
+  };
 
   let graphifyRevision = 0;
 
@@ -162,6 +208,9 @@ export function setupVaultSettings(
   });
 
   const showSelection = (selection: string | null): void => {
+    if (selection !== selectedPath) {
+      graphifyRebuildStatus.textContent = "";
+    }
     selectedPath = selection;
     onVaultSelection(selection);
     path.textContent = selection ?? "No vault selected.";
@@ -187,6 +236,7 @@ export function setupVaultSettings(
     choose.disabled = true;
     disconnect.disabled = true;
     memoryFields.disabled = true;
+    showRebuild(true);
     feedback.textContent = pending;
 
     try {
@@ -204,6 +254,7 @@ export function setupVaultSettings(
       choose.disabled = false;
       disconnect.disabled = selectedPath === null;
       memoryFields.disabled = selectedPath === null;
+      showRebuild(false);
 
       if (document.activeElement === document.body) {
         if (dialog.open) {
@@ -217,6 +268,49 @@ export function setupVaultSettings(
       }
     }
   };
+
+  graphifyPrepare.addEventListener("click", () => {
+    const vault = selectedPath;
+    if (vault === null) return;
+
+    void runVaultAction(
+      "Preparing a temporary rebuild folder…",
+      async () => {
+        const instructions = await invoke<GraphifyRebuild>(
+          "prepare_graphify_rebuild",
+        );
+        rebuild = { vault, instructions };
+        const count = instructions.notes;
+        graphifyRebuildStatus.textContent = `Prepared ${count} ${count === 1 ? "memory" : "memories"}. Run Graphify in the folder shown below.`;
+      },
+      graphifyRebuildStatus,
+    );
+  });
+
+  graphifyApply.addEventListener("click", () => {
+    void runVaultAction(
+      "Checking the rebuilt export…",
+      async () => {
+        await invoke("apply_graphify_rebuild");
+        rebuild = null;
+        graphifyRebuildStatus.textContent = "Rebuilt export applied.";
+        await refreshGraphify();
+      },
+      graphifyRebuildStatus,
+    );
+  });
+
+  graphifyDiscard.addEventListener("click", () => {
+    void runVaultAction(
+      "Discarding the temporary rebuild…",
+      async () => {
+        await invoke("discard_graphify_rebuild");
+        rebuild = null;
+        graphifyRebuildStatus.textContent = "Temporary rebuild discarded.";
+      },
+      graphifyRebuildStatus,
+    );
+  });
 
   choose.addEventListener("click", () => {
     void runVaultAction("Choose your Obsidian vault folder…", async () => {

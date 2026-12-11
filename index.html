@@ -532,6 +532,28 @@
             Refresh Graphify status
           </button>
           <p id="vault-graphify-status" role="status"></p>
+
+          <details>
+            <summary>Rebuild Graphify export</summary>
+            <p class="composer-hint">
+              Prepare a temporary copy of your approved memories. Run Graphify
+              locally using the folder and LM Studio settings shown here, then
+              apply the rebuilt export.
+            </p>
+            <div class="button-group">
+              <button id="vault-graphify-prepare" type="button" disabled>
+                Prepare rebuild
+              </button>
+              <button id="vault-graphify-apply" type="button" disabled>
+                Apply rebuilt export
+              </button>
+              <button id="vault-graphify-discard" type="button" disabled>
+                Discard rebuild
+              </button>
+            </div>
+            <p id="vault-graphify-rebuild-status" role="status"></p>
+            <pre id="vault-graphify-instructions" hidden></pre>
+          </details>
         </section>
       </section>
 

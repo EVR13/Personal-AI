@@ -389,10 +389,17 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
+#vault-graphify-instructions {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 #vault-path,
 #vault-status,
 #vault-graphify-path,
 #vault-graphify-status,
+#vault-graphify-rebuild-status,
 #memory-hint,
 #memory-status {
   margin: 0.5rem 0;

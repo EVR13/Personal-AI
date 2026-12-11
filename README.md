@@ -57,6 +57,8 @@ EVR can also ask **Remember this preference?** after two matching corrections wi
 
 After a completed reply, send a standalone rewrite such as “Make that shorter” or a short follow-up such as “Why?” or “Can you give an example?” EVR sends up to 4 KiB of the latest reply's visible text in one local model request. The source label identifies when a previous reply or its excerpt was used. A successful answer becomes the next target. Stop and connection errors leave the draft and its original target available for retry. Starting another topic clears the old target. The reply copy lives in memory for the current EVR launch.
 
+You can also ask about a particular part of the latest reply. Try “Why did you recommend the second option?”, “What do you mean by step 2?”, or “In your last reply, what does quorum mean?” A question with its own topic, such as “Can you explain the second step in setting up Rust?”, follows the normal chat route.
+
 The correction check recognizes common English feedback about brevity, detail, plain language, bullets, and paragraphs. It uses zero additional model requests and keeps only correction categories and recent turn positions for the current launch. Opposing feedback clears that category's recent evidence. EVR asks once per category per launch and skips wording that already matches an approved preference. Choose **Review → Apply to future replies… → Save preferences** to approve the wording.
 
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.

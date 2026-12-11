@@ -36,6 +36,7 @@
 - Added a review question when two recent corrections point to the same reply preference.
 - Added bounded previous-reply context for standalone rewrites, with source labels and a stable retry target.
 - Added short follow-up questions that use the latest completed reply as context.
+- Added targeted follow-up questions about a specific part of the latest reply.
 
 ### Changed
 

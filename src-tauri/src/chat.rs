@@ -63,8 +63,79 @@ fn previous_reply_mode(
         | "show an example"
         | "show me an example"
         | "show me an example of that" => Some(PreviousReplyMode::FollowUp),
+        _ if is_targeted_follow_up(request) => Some(PreviousReplyMode::FollowUp),
         _ => None,
     }
+}
+
+fn is_targeted_follow_up(request: &str) -> bool {
+    let explicit_question = [
+        "in your last reply, ",
+        "in your previous reply, ",
+        "in your last answer, ",
+        "in your previous answer, ",
+    ]
+    .iter()
+    .find_map(|prefix| request.strip_prefix(*prefix));
+
+    if explicit_question.is_some_and(|question| {
+        matches!(
+            question.split_whitespace().next(),
+            Some(
+                "why"
+                    | "what"
+                    | "how"
+                    | "which"
+                    | "can"
+                    | "could"
+                    | "would"
+                    | "explain"
+                    | "clarify"
+                    | "expand"
+                    | "compare"
+                    | "give"
+                    | "show"
+            )
+        )
+    }) {
+        return true;
+    }
+
+    let Some(reference) = [
+        "why did you recommend ",
+        "why did you suggest ",
+        "what do you mean by ",
+        "explain ",
+        "clarify ",
+        "expand on ",
+        "give an example of ",
+        "show me an example of ",
+    ]
+    .iter()
+    .find_map(|prefix| request.strip_prefix(*prefix)) else {
+        return false;
+    };
+
+    let mut words = reference
+        .strip_prefix("the ")
+        .unwrap_or(reference)
+        .split_whitespace();
+    let (Some(first), Some(second), None) = (words.next(), words.next(), words.next()) else {
+        return false;
+    };
+
+    let is_part = |word: &str| {
+        matches!(
+            word,
+            "option" | "step" | "point" | "item" | "paragraph" | "example"
+        )
+    };
+
+    (matches!(
+        first,
+        "first" | "second" | "third" | "fourth" | "fifth" | "last"
+    ) && is_part(second))
+        || (is_part(first) && second.parse::<u16>().is_ok_and(|number| number > 0))
 }
 
 #[derive(serde::Serialize)]
@@ -354,8 +425,37 @@ mod tests {
     }
 
     #[test]
+    fn targeted_follow_ups_use_a_reference_to_the_previous_reply() {
+        for message in [
+            "Why did you recommend the second option?",
+            "What do you mean by step 2?",
+            "Can you explain the last point?",
+            "In your last reply, what does quorum mean?",
+        ] {
+            assert_eq!(
+                previous_reply_mode(message, None, false),
+                Some(PreviousReplyMode::FollowUp),
+                "{message}"
+            );
+        }
+
+        for message in [
+            "Why did you recommend Rust?",
+            "Can you explain the second step in setting up Rust?",
+            "What do you mean by step 0?",
+            "In your last reply,",
+        ] {
+            assert_eq!(previous_reply_mode(message, None, false), None, "{message}");
+        }
+    }
+
+    #[test]
     fn explicit_attachments_and_assessments_take_priority() {
-        for message in ["Why?", "Make that shorter."] {
+        for message in [
+            "Why?",
+            "Make that shorter.",
+            "Why did you recommend the second option?",
+        ] {
             assert_eq!(
                 previous_reply_mode(message, Some("Projects/example.md"), false),
                 None

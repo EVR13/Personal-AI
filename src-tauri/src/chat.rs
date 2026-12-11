@@ -1,5 +1,7 @@
 use crate::chat_control::ActiveChat;
-use crate::chat_prompt::{PreviousReply, ReplyContext, render_assessment_prompt, render_prompt};
+use crate::chat_prompt::{
+    PreviousReply, PreviousReplyMode, ReplyContext, render_assessment_prompt, render_prompt,
+};
 use crate::chat_stream::{ChatReply, TokenUsage};
 use crate::connection_settings::ConnectionSettings;
 use crate::lm_studio;
@@ -14,6 +16,56 @@ use crate::vault_note::{VaultSource, load_note_excerpt};
 use std::time::Duration;
 
 const MAX_MESSAGE_LENGTH: usize = 2_000;
+
+fn previous_reply_mode(
+    message: &str,
+    note_path: Option<&str>,
+    assess_task: bool,
+) -> Option<PreviousReplyMode> {
+    if note_path.is_some() || assess_task {
+        return None;
+    }
+    if corrections::is_reply_revision(message) {
+        return Some(PreviousReplyMode::Revise);
+    }
+
+    let lower = message
+        .trim()
+        .trim_end_matches(['.', '!', '?'])
+        .to_lowercase();
+    let normalized = lower.split_whitespace().collect::<Vec<_>>().join(" ");
+    let request = normalized
+        .strip_prefix("please, ")
+        .or_else(|| normalized.strip_prefix("please "))
+        .unwrap_or(&normalized);
+    let request = ["can you ", "could you ", "would you "]
+        .iter()
+        .find_map(|prefix| request.strip_prefix(*prefix))
+        .unwrap_or(request);
+    let request = request.strip_suffix(", please").unwrap_or(request);
+
+    match request {
+        "why"
+        | "why is that"
+        | "why does that happen"
+        | "why do you say that"
+        | "explain why"
+        | "how so"
+        | "what do you mean"
+        | "what do you mean by that"
+        | "explain that"
+        | "clarify that"
+        | "elaborate on that"
+        | "give an example"
+        | "give me an example"
+        | "give an example of that"
+        | "give me an example of that"
+        | "show an example"
+        | "show me an example"
+        | "show me an example of that" => Some(PreviousReplyMode::FollowUp),
+        _ => None,
+    }
+}
 
 #[derive(serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -72,9 +124,11 @@ pub async fn send_chat(
 
     let assess_task = assess_task.unwrap_or_default();
     let may_review = !assess_task && note_path.is_none();
-    let revise_previous = may_review && corrections::is_reply_revision(message);
+    let previous_mode = previous_reply_mode(message, note_path.as_deref(), assess_task);
     let (running, cancelled) = active_chat.begin()?;
-    let previous_reply = running.prepare_previous_reply(revise_previous)?;
+    let previous_reply = running
+        .prepare_previous_reply(previous_mode.is_some())?
+        .zip(previous_mode);
 
     on_event
         .send(ChatEvent::Started { id: running.id })
@@ -109,7 +163,7 @@ pub async fn send_chat(
     }
 
     if may_review
-        && !revise_previous
+        && previous_mode.is_none()
         && correction.is_none()
         && completed.memory_suggestion.is_none()
         && inferred::eligible(message)
@@ -157,7 +211,7 @@ async fn stream_chat(
     message: &str,
     note_path: Option<String>,
     assess_task: bool,
-    previous_reply: Option<PreviousReply>,
+    previous_reply: Option<(PreviousReply, PreviousReplyMode)>,
     on_event: &tauri::ipc::Channel<ChatEvent>,
 ) -> Result<(ChatCompletion, ConnectionSettings, String), String> {
     let (excerpt, memories) = if let Some(path) = note_path {
@@ -180,7 +234,7 @@ async fn stream_chat(
     let (settings, wording) = load_chat_settings(app).await?;
     let context = match (excerpt.as_ref(), previous_reply.as_ref()) {
         (Some(note), _) => ReplyContext::Attached(note),
-        (None, Some(previous)) => ReplyContext::PreviousReply(previous),
+        (None, Some((previous, mode))) => ReplyContext::PreviousReply(previous, *mode),
         (None, None) if !memories.is_empty() => ReplyContext::Recalled(&memories),
         (None, None) => ReplyContext::Plain,
     };
@@ -252,9 +306,11 @@ async fn stream_chat(
         ChatCompletion {
             reply,
             source,
-            previous_reply: previous_reply.as_ref().map(|previous| PreviousReplySource {
-                truncated: previous.truncated,
-            }),
+            previous_reply: previous_reply
+                .as_ref()
+                .map(|(previous, _)| PreviousReplySource {
+                    truncated: previous.truncated,
+                }),
             memory_sources,
             memory_suggestion,
             preference_check_pending: false,
@@ -262,4 +318,49 @@ async fn stream_chat(
         settings,
         wording,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standalone_follow_ups_and_rewrites_select_their_own_modes() {
+        for message in [
+            "Why?",
+            "  Why is that?!  ",
+            "Can you give an example?",
+            "Please, could you show me an example of that?",
+        ] {
+            assert_eq!(
+                previous_reply_mode(message, None, false),
+                Some(PreviousReplyMode::FollowUp),
+                "{message}"
+            );
+        }
+
+        assert_eq!(
+            previous_reply_mode("Make that shorter.", None, false),
+            Some(PreviousReplyMode::Revise)
+        );
+        for message in [
+            "Why do Git branches exist?",
+            "Can you give an example of a Rust enum?",
+            "Why? Explain ownership first.",
+            "That reply was too long.",
+        ] {
+            assert_eq!(previous_reply_mode(message, None, false), None, "{message}");
+        }
+    }
+
+    #[test]
+    fn explicit_attachments_and_assessments_take_priority() {
+        for message in ["Why?", "Make that shorter."] {
+            assert_eq!(
+                previous_reply_mode(message, Some("Projects/example.md"), false),
+                None
+            );
+            assert_eq!(previous_reply_mode(message, None, true), None);
+        }
+    }
 }

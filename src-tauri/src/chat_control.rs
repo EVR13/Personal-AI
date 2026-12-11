@@ -36,18 +36,20 @@ pub struct RunningReply<'a> {
 impl RunningReply<'_> {
     pub(crate) fn prepare_previous_reply(
         &self,
-        revise: bool,
+        include_previous: bool,
     ) -> Result<Option<PreviousReply>, String> {
         let mut state = self.chat.state.lock().map_err(|_| STATE_ERROR.to_owned())?;
 
-        if !revise {
+        if !include_previous {
             state.previous_reply = None;
             return Ok(None);
         }
 
-        state.previous_reply.clone().map(Some).ok_or_else(|| {
-            "There is no completed reply to revise yet. Ask a question first.".to_owned()
-        })
+        state
+            .previous_reply
+            .clone()
+            .map(Some)
+            .ok_or_else(|| "There is no completed reply yet. Ask a question first.".to_owned())
     }
 
     pub(crate) fn remember_completed_reply(&self, text: &str) {

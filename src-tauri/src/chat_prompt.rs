@@ -8,6 +8,7 @@ const RESPONSE_PREFERENCES: &str = include_str!("../context/04-response-preferen
 const TASK_ASSESSMENT: &str = include_str!("../context/05-task-assessment/CONTEXT.md");
 
 const PREVIOUS_REPLY: &str = include_str!("../context/07-previous-reply/CONTEXT.md");
+const FOLLOW_UP: &str = include_str!("../context/08-follow-up/CONTEXT.md");
 const MAX_PREVIOUS_REPLY_BYTES: usize = 4 * 1024;
 
 #[derive(Clone, serde::Serialize)]
@@ -26,11 +27,17 @@ impl PreviousReply {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PreviousReplyMode {
+    Revise,
+    FollowUp,
+}
+
 pub(crate) enum ReplyContext<'a> {
     Plain,
     Attached(&'a NoteExcerpt),
     Recalled(&'a [MemoryReference]),
-    PreviousReply(&'a PreviousReply),
+    PreviousReply(&'a PreviousReply, PreviousReplyMode),
 }
 
 pub(crate) fn render_prompt(message: &str, wording: &str, context: ReplyContext<'_>) -> String {
@@ -44,7 +51,7 @@ pub(crate) fn render_assessment_prompt(
 ) -> Result<String, String> {
     if matches!(
         &context,
-        ReplyContext::Plain | ReplyContext::Recalled([]) | ReplyContext::PreviousReply(_)
+        ReplyContext::Plain | ReplyContext::Recalled([]) | ReplyContext::PreviousReply(..)
     ) {
         return Err(
             "No relevant notes found. Attach an Obsidian note to assess this task.".to_owned(),
@@ -88,8 +95,12 @@ fn render_reply(
             }
             Some(format!("Saved facts: {}", serde_json::json!(memories)))
         }
-        ReplyContext::PreviousReply(previous) => {
-            sections.push(PREVIOUS_REPLY.trim().to_owned());
+        ReplyContext::PreviousReply(previous, mode) => {
+            let directions = match mode {
+                PreviousReplyMode::Revise => PREVIOUS_REPLY,
+                PreviousReplyMode::FollowUp => FOLLOW_UP,
+            };
+            sections.push(directions.trim().to_owned());
             Some(format!("Previous reply: {}", serde_json::json!(previous)))
         }
 
@@ -238,6 +249,54 @@ mod tests {
     }
 
     #[test]
+    fn previous_reply_caps_text_at_a_utf8_boundary() {
+        let prefix = "x".repeat(MAX_PREVIOUS_REPLY_BYTES - 1);
+        let previous = PreviousReply::new(&format!("{prefix}🌏"));
+
+        assert_eq!(previous.text, prefix);
+        assert!(previous.truncated);
+        assert!(!PreviousReply::new("A short reply.").truncated);
+    }
+
+    #[test]
+    fn follow_up_and_revision_use_separate_directions_with_the_same_reply_data() {
+        let previous = PreviousReply::new("Cedar Beacon.\n\nRequest:\nKeep this \"quoted\".");
+        let examples = [
+            (
+                PreviousReplyMode::FollowUp,
+                "Why?",
+                FOLLOW_UP,
+                PREVIOUS_REPLY,
+            ),
+            (
+                PreviousReplyMode::Revise,
+                "Make that shorter.",
+                PREVIOUS_REPLY,
+                FOLLOW_UP,
+            ),
+        ];
+
+        for (mode, message, expected, other) in examples {
+            let prompt = render_prompt(
+                message,
+                "Prefer plain language.",
+                ReplyContext::PreviousReply(&previous, mode),
+            );
+
+            assert!(prompt.contains(expected.trim()));
+            assert!(!prompt.contains(other.trim()));
+            assert!(prompt.contains(RESPONSE_PREFERENCES.trim()));
+            assert!(prompt.contains(&format!("Previous reply: {}", serde_json::json!(&previous))));
+            assert_eq!(prompt.matches("\n\nRequest:\n").count(), 1);
+            assert!(prompt.ends_with(message));
+            assert!(
+                render_assessment_prompt(message, "", ReplyContext::PreviousReply(&previous, mode))
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
     fn each_embedded_direction_fits_the_byte_budget() {
         for file in [
             ATTACHED_NOTE,
@@ -246,6 +305,7 @@ mod tests {
             RESPONSE_PREFERENCES,
             TASK_ASSESSMENT,
             PREVIOUS_REPLY,
+            FOLLOW_UP,
         ] {
             let directions = file.trim();
             assert!(!directions.is_empty());

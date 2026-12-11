@@ -33,6 +33,10 @@ Select the banner while it is visible to restore EVR and review the question. If
 
 EVR remembers the notification choice in local WebView storage. The request cooldown is stored in `%LOCALAPPDATA%\com.evr13.evr\evr-activity-toast-after.txt`.
 
+In the installed Windows app, enable **Show Windows reminders for Graphify rebuilds** under **Settings → Obsidian vault → Graphify export**. This setting starts off. EVR checks the selected vault when it hides to the tray and about every five minutes while hidden. A readable export that meets the in-app rebuild threshold can request one generic banner per newer export for that vault. EVR waits while a rebuild is prepared. Selecting the banner restores EVR. Use **Review rebuild** in the app or open the rebuild controls from Settings.
+
+EVR stores the Graphify reminder choice, hashed vault identifiers, and the latest notified export timestamps in `%LOCALAPPDATA%\com.evr13.evr\evr-graphify-notifications.json`. The tray worker schedules the check, and `src-tauri/src/memory/graphify_notifications.rs` owns the setting and reminder record. Quit EVR before copying or restoring that file. Turning reminders off stops new requests. Windows can still display a banner it already received.
+
 ## Foreground app totals
 
 Open **Settings → Foreground activity** and choose **Start tracking** to measure approximate foreground time by executable name. EVR keeps tracking while its window is in the tray. Use **Refresh totals** to update the display.

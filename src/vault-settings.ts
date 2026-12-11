@@ -62,6 +62,80 @@ function describeGraphifyExport(report: GraphifyReport): string {
   return parts.join(" ");
 }
 
+function setupGraphifyNotifications(
+  dialog: HTMLDialogElement,
+): () => Promise<void> {
+  const checkbox = document.querySelector<HTMLInputElement>(
+    "#graphify-notifications-enabled",
+  );
+  const status = document.querySelector<HTMLParagraphElement>(
+    "#graphify-notifications-status",
+  );
+  if (!checkbox || !status) {
+    throw new Error("Graphify notification settings are missing.");
+  }
+
+  let busy = false;
+
+  const showStatus = (message: string): void => {
+    status.hidden = message === "";
+    status.textContent = message;
+  };
+
+  const load = async (): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    checkbox.disabled = true;
+    showStatus("");
+
+    try {
+      const enabled = await invoke<boolean | null>(
+        "load_graphify_notifications",
+      );
+      checkbox.checked = enabled === true;
+      checkbox.disabled = enabled === null;
+      if (enabled === null) {
+        showStatus("Windows reminders are available in the installed EVR app.");
+      }
+    } catch {
+      showStatus(
+        "Could not read the reminder setting. Reopen Settings to retry.",
+      );
+    } finally {
+      busy = false;
+    }
+  };
+
+  checkbox.addEventListener("change", async () => {
+    if (busy) return;
+    const enabled = checkbox.checked;
+    const hadFocus = document.activeElement === checkbox;
+    busy = true;
+    checkbox.disabled = true;
+    showStatus("Saving reminder setting…");
+
+    try {
+      await invoke("set_graphify_notifications", { enabled });
+      showStatus(
+        enabled
+          ? "Windows reminders enabled."
+          : "Windows reminders turned off.",
+      );
+    } catch {
+      checkbox.checked = !enabled;
+      showStatus("Could not save the reminder setting. Try again.");
+    } finally {
+      busy = false;
+      checkbox.disabled = false;
+      if (hadFocus && dialog.open && document.activeElement === document.body) {
+        checkbox.focus();
+      }
+    }
+  });
+
+  return load;
+}
+
 export function setupVaultSettings(
   onVaultChanged: () => void,
   onMemorySaved: (path: string) => void,
@@ -294,8 +368,13 @@ export function setupVaultSettings(
 
   graphifyRefresh.addEventListener("click", () => void refreshGraphify());
 
+  const loadGraphifyNotifications = setupGraphifyNotifications(dialog);
+
   new MutationObserver(() => {
-    if (dialog.open) void refreshGraphify();
+    if (dialog.open) {
+      void refreshGraphify();
+      void loadGraphifyNotifications();
+    }
   }).observe(dialog, {
     attributes: true,
     attributeFilter: ["open"],

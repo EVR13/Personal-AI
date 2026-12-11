@@ -508,7 +508,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 #startup-option,
 #app-activity-save-option,
 #activity-questions-option,
-#activity-notifications-option {
+#activity-notifications-option,
+#graphify-notifications-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -520,7 +521,8 @@ button[aria-pressed="true"]:hover:not(:disabled) {
 #startup-option input,
 #app-activity-save-option input,
 #activity-questions-option input,
-#activity-notifications-option input {
+#activity-notifications-option input,
+#graphify-notifications-option input {
   inline-size: 1rem;
   block-size: 1rem;
   margin: 0;

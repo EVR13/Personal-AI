@@ -40,6 +40,7 @@
 - Added a local Graphify export status check with graph counts and saved-memory freshness in Obsidian settings.
 - Added a guided local Graphify rebuild for approved memories with export validation before replacement.
 - Added an in-app Graphify rebuild suggestion after two distinct saved memories change or leave the active memory set.
+- Added opt-in Windows reminders for stale Graphify exports while EVR is in the tray, with duplicate suppression across restarts.
 
 ### Changed
 

@@ -17,6 +17,18 @@ use crate::graphify::read_rebuilt_export;
 #[derive(Default)]
 pub(crate) struct RebuildState(Mutex<Option<Rebuild>>);
 
+#[cfg(windows)]
+pub(super) fn has_prepared_rebuild(app: &AppHandle, vault: &Path) -> Result<bool, String> {
+    let state = app.state::<RebuildState>();
+    let current = state
+        .0
+        .lock()
+        .map_err(|_| "Could not access the rebuild.")?;
+    Ok(current
+        .as_ref()
+        .is_some_and(|rebuild| rebuild.vault == vault))
+}
+
 struct Rebuild {
     vault: PathBuf,
     folder: TempDir,

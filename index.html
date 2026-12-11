@@ -553,6 +553,21 @@
           </button>
           <p id="vault-graphify-status" role="status"></p>
 
+          <label id="graphify-notifications-option">
+            <input
+              id="graphify-notifications-enabled"
+              type="checkbox"
+              aria-describedby="graphify-notifications-help"
+              disabled
+            />
+            Show Windows reminders for Graphify rebuilds
+          </label>
+          <p id="graphify-notifications-help" class="composer-hint">
+            EVR can remind you when the selected vault’s graph needs a rebuild
+            while EVR is in the tray.
+          </p>
+          <p id="graphify-notifications-status" role="status" hidden></p>
+
           <details id="vault-graphify-rebuild">
             <summary>Rebuild Graphify export</summary>
             <p class="composer-hint">

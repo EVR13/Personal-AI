@@ -58,8 +58,14 @@ pub(crate) async fn sync_activity_notifications(
     Ok(true)
 }
 
+pub(crate) fn available(app: &AppHandle) -> bool {
+    app.state::<ActivityNotifications>()
+        .available
+        .load(Ordering::Acquire)
+}
+
 #[cfg(windows)]
-pub(crate) use native::{start, wake};
+pub(crate) use native::{hidden_to_tray, start, wake};
 
 #[cfg(windows)]
 mod native {
@@ -90,8 +96,18 @@ mod native {
 
             loop {
                 let worker_app = app.clone();
-                let result =
-                    tauri::async_runtime::spawn_blocking(move || request_if_due(&worker_app)).await;
+                let result = tauri::async_runtime::spawn_blocking(move || {
+                    let activity_result = request_if_due(&worker_app);
+
+                    if let Err(error) =
+                        crate::memory::graphify_notifications::request_if_due(&worker_app)
+                    {
+                        eprintln!("Could not check for an EVR Graphify banner. {error}");
+                    }
+
+                    activity_result
+                })
+                .await;
 
                 match result {
                     Ok(Ok(())) => {}
@@ -115,7 +131,7 @@ mod native {
         app.state::<ActivityNotifications>().changed.notify_one();
     }
 
-    fn hidden_to_tray(app: &AppHandle) -> Result<bool, String> {
+    pub(crate) fn hidden_to_tray(app: &AppHandle) -> Result<bool, String> {
         let Some(window) = app.get_webview_window("main") else {
             return Ok(false);
         };

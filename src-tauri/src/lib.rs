@@ -70,6 +70,8 @@ pub fn run() {
             obsidian_vault::choose_obsidian_vault,
             obsidian_vault::disconnect_obsidian_vault,
             memory::remember_fact,
+            memory::chat_learning::load_chat_learning,
+            memory::chat_learning::set_chat_learning,
             memory::list_memories,
             memory::load_graphify_status,
             memory::graph_workspace::load_workspace_graph,

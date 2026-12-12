@@ -48,7 +48,7 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(database_error)?;
 
-    if !(0..=5).contains(&version) {
+    if !(0..=6).contains(&version) {
         return Err(format!(
             "EVR cannot open settings with database version {version}."
         ));
@@ -114,6 +114,32 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), String> {
                  ALTER TABLE folder_routines ADD COLUMN revision INTEGER NOT NULL DEFAULT 0
                     CHECK (revision BETWEEN 0 AND 9007199254740991);
                  PRAGMA user_version = 5;",
+            )
+            .map_err(database_error)?;
+    }
+    if version < 6 {
+        transaction
+            .execute_batch(
+                "CREATE TABLE learning_consent (
+                    vault_scope BLOB PRIMARY KEY NOT NULL,
+                    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+                    revision INTEGER NOT NULL CHECK (revision > 0)
+                 );
+                 CREATE TABLE learning_history (
+                    id INTEGER PRIMARY KEY,
+                    vault_scope BLOB NOT NULL,
+                    created_ms INTEGER NOT NULL,
+                    model TEXT NOT NULL,
+                    outcome TEXT NOT NULL CHECK (
+                        outcome IN ('pending', 'saved', 'skipped', 'duplicate', 'unavailable', 'failed', 'cancelled')
+                    ),
+                    memory_kind TEXT,
+                    note_name TEXT,
+                    evidence_key BLOB,
+                    UNIQUE (vault_scope, evidence_key)
+                 );
+                 CREATE INDEX learning_history_scope ON learning_history(vault_scope, id DESC);
+                 PRAGMA user_version = 6;",
             )
             .map_err(database_error)?;
     }
@@ -262,7 +288,7 @@ mod tests {
         let version: i32 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
         let vault_count: i64 = connection
             .query_row("SELECT COUNT(*) FROM obsidian_vault", [], |row| row.get(0))
             .unwrap();

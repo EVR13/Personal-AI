@@ -137,7 +137,13 @@ Direct phrase matches use zero extra model requests. For an unmatched short mess
 
 Select a fact in **Memory** to **Correct** or **Forget** it. Correct keeps the note’s path. Forget moves the note into a unique folder under `EVR Memory/Archive` and changes its extension to `.md.bak`. To recover it, move the backup to its original location under `EVR Memory` and remove the `.bak` suffix when the original filename is free. If Obsidian changed a note after EVR loaded it, use **Review latest note** before retrying.
 
-The settings database upgrades to schema 5 while preserving the saved LM Studio connection, vault selection, response preferences, and folder routines. Keep a verified pre-upgrade copy of `evr-settings.sqlite3` for downgrade testing. Phase 4B.2 expects schema 4, so use a copy of that backup in an isolated downgrade test.
+The settings database upgrades to schema 6 while preserving the saved LM Studio connection, vault selection, response preferences, and folder routines. Back up `evr-settings.sqlite3` with EVR closed and verify the copy's hash before upgrading. Use a copy of the matching pre-upgrade database in an isolated account when testing an older build. The previous graph workspace build expects schema 5.
+
+### Automatic chat learning
+
+Enable **Learn automatically from Chat in this vault** under **Settings → Obsidian vault**. EVR asks the selected local model whether an eligible completed chat statement is a lasting preference, a reusable workflow, or something to skip. If the model chooses to remember it, EVR saves the statement verbatim as a managed note. The check handles one short statement at a time. Use ordinary Chat for the test, with no attachment or assessment.
+
+**Learning history** shows the latest 40 outcomes for the selected vault. The database records the model, action, and note reference. Read saved facts in Memory. EVR reserves a decision before writing the note, so a retry can recognize a previously handled statement. If a write was interrupted, History checks whether the matching note exists and reports an unconfirmed outcome when it cannot verify the write.
 
 ## Folder routines
 

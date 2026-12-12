@@ -13,6 +13,7 @@ use crate::graphify::{GraphReadError, GraphSummary, graph_summary, linked_memory
 use crate::memory_recall::{MemoryQuery, MemoryReference, fit_context};
 use crate::obsidian_vault::{load_obsidian_vault, selected_vault_path};
 use crate::vault_note::{MAX_NOTE_BYTES, read_note_text};
+pub(crate) mod chat_learning;
 pub(crate) mod graph_workspace;
 pub(crate) mod graphify_notifications;
 pub(crate) mod graphify_rebuild;

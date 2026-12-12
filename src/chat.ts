@@ -14,7 +14,8 @@ type PreferenceReviewed = {
 type ChatEvent =
   | { kind: "started"; id: number }
   | { kind: "text"; text: string }
-  | PreferenceReviewed;
+  | PreferenceReviewed
+  | { kind: "learning_finished"; path: string | null; status: string };
 
 type ChatReply = {
   content: string;
@@ -24,6 +25,7 @@ type ChatReply = {
   memory_sources: { path: string; via_graphify: boolean }[];
   memory_suggestion: MemorySuggestion | null;
   preference_check_pending: boolean;
+  learning_pending: boolean;
 };
 
 export function setupChat(
@@ -32,6 +34,7 @@ export function setupChat(
     clear: () => void;
     offer: (suggestion: MemorySuggestion | null) => void;
   },
+  onLearningFinished: (path: string | null) => void,
 ): void {
   const form = document.querySelector<HTMLFormElement>("#chat-form");
   const messageInput =
@@ -206,6 +209,7 @@ export function setupChat(
     let acceptingChunks = true;
     let replyStatus = "";
     let preferenceReview: PreferenceReviewed | undefined;
+    let learningStatus = "";
 
     const showPreferenceReview = (): void => {
       if (!replyStatus || !preferenceReview || turnNumber !== latestTurn)
@@ -225,6 +229,16 @@ export function setupChat(
 
     try {
       const onEvent = new Channel<ChatEvent>((event) => {
+        if (event.kind === "learning_finished") {
+          onLearningFinished(event.path);
+          if (turnNumber === latestTurn) {
+            learningStatus = event.status;
+            if (replyStatus)
+              status.textContent = `${replyStatus} ${learningStatus}`;
+          }
+          return;
+        }
+
         if (turnNumber !== latestTurn) return;
 
         if (event.kind === "preference_reviewed") {
@@ -297,6 +311,10 @@ export function setupChat(
       status.textContent = replyStatus;
 
       suggestions.offer(completedReply.memory_suggestion);
+
+      if (completedReply.learning_pending) {
+        status.textContent = `${replyStatus} ${learningStatus || "EVR is deciding what to remember…"}`;
+      }
 
       if (completedReply.preference_check_pending) {
         status.textContent = `${replyStatus} Checking for a lasting preference…`;

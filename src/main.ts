@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { setupActivityQuestions } from "./activity-questions";
 import { setupAppActivitySettings } from "./app-activity-settings";
 import { setupChat } from "./chat";
+import { setupChatLearning } from "./chat-learning";
 import { setupDiagnostics } from "./diagnostics";
 import { setupFolderRoutines } from "./folder-routines";
 import { setupGraphWorkspace } from "./graph-workspace";
@@ -48,13 +49,20 @@ window.addEventListener("DOMContentLoaded", () => {
   setupDiagnostics();
   const reviewPreferences = setupResponsePreferences();
   const suggestions = setupMemorySuggestions(onMemorySaved, reviewPreferences);
-  setupChat(workspace.setChatBusy, suggestions);
+  const refreshLearning = setupChatLearning();
+  setupChat(workspace.setChatBusy, suggestions, (path) => {
+    if (path) onMemorySaved(path);
+    refreshLearning();
+  });
   setupActivityQuestions(workspace.openActivityQuestion);
 
   const refreshGraphify = setupVaultSettings(
     workspace.vaultChanged,
     onMemorySaved,
-    suggestions.setVault,
+    (path) => {
+      suggestions.setVault(path);
+      refreshLearning();
+    },
   );
 
   void dashboard.refresh();

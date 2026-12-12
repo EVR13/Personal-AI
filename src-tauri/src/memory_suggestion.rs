@@ -70,7 +70,7 @@ pub struct MemorySuggestion {
     pub repeated_correction: bool,
 }
 
-fn allows_memory_suggestion(message: &str) -> bool {
+pub(crate) fn allows_memory_suggestion(message: &str) -> bool {
     let lower = message.to_lowercase();
     !message.contains(['`', '"', '“', '”', '@'])
         && !SKIP_MESSAGE_PHRASES

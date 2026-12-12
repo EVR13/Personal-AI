@@ -678,6 +678,29 @@
         </div>
         <p id="vault-status" role="status"></p>
 
+        <label class="assessment-option">
+          <input
+            id="chat-learning-enabled"
+            type="checkbox"
+            disabled
+            aria-describedby="chat-learning-help"
+          />
+          Learn automatically from Chat in this vault
+        </label>
+        <p id="chat-learning-help" class="composer-hint">
+          EVR can save short statements about lasting preferences or workflows
+          to the selected vault after a completed chat.
+        </p>
+        <p id="chat-learning-status" role="status"></p>
+        <details id="chat-learning-history">
+          <summary>Learning history</summary>
+          <p id="chat-learning-history-status" role="status"></p>
+          <ol
+            id="chat-learning-entries"
+            aria-label="Recent learning decisions"
+          ></ol>
+        </details>
+
         <section aria-labelledby="vault-graphify-title">
           <h4 id="vault-graphify-title">Graphify export</h4>
           <p id="vault-graphify-path" class="composer-hint">

@@ -5,7 +5,7 @@ use crate::chat_prompt::{
 use crate::chat_stream::{ChatReply, TokenUsage};
 use crate::connection_settings::ConnectionSettings;
 use crate::lm_studio;
-use crate::memory::recall_memories;
+use crate::memory::{chat_learning, recall_memories};
 use crate::memory_suggestion::{
     MemorySuggestion,
     corrections::{self, CorrectionMatch},
@@ -147,6 +147,10 @@ pub enum ChatEvent {
     Text {
         text: String,
     },
+    LearningFinished {
+        path: Option<String>,
+        status: &'static str,
+    },
     PreferenceReviewed {
         suggestion: Option<MemorySuggestion>,
         usage: Option<TokenUsage>,
@@ -174,6 +178,7 @@ pub struct ChatCompletion {
     memory_sources: Vec<IncludedMemory>,
     memory_suggestion: Option<MemorySuggestion>,
     preference_check_pending: bool,
+    learning_pending: bool,
 }
 
 #[tauri::command]
@@ -204,6 +209,13 @@ pub async fn send_chat(
     on_event
         .send(ChatEvent::Started { id: running.id })
         .map_err(|_| "EVR could not start displaying the reply.".to_owned())?;
+    let learning = if may_review {
+        chat_learning::capture(app.clone()).await
+    } else {
+        Ok(None)
+    };
+    let use_legacy_suggestions = matches!(&learning, Ok(None));
+
     let (mut completed, settings, wording) = tokio::select! {
         biased;
         result = cancelled => {
@@ -211,10 +223,42 @@ pub async fn send_chat(
                 .map(|()| None)
                 .map_err(|_| "EVR lost track of the active reply.".to_owned());
         }
-        result = stream_chat(app, message, note_path, assess_task, previous_reply, &on_event) => result?,
+        result = stream_chat(
+            app.clone(), message, note_path, assess_task, previous_reply,
+            use_legacy_suggestions, &on_event
+        ) => result?,
     };
 
     running.remember_completed_reply(completed.reply.content());
+
+    if !use_legacy_suggestions {
+        if let Ok(Some(target)) = learning
+            && previous_mode.is_none()
+            && chat_learning::eligible(message)
+            && let Some(cancelled) = running.begin_preference_review()
+        {
+            completed.learning_pending = true;
+            let message = message.to_owned();
+
+            tauri::async_runtime::spawn(async move {
+                let decision = tokio::select! {
+                    biased;
+                    _ = cancelled => return,
+                    decision = chat_learning::decide(&settings, &message) => decision,
+                };
+
+                let (path, status) =
+                    match chat_learning::record(app, target, settings.model, message, decision)
+                        .await
+                    {
+                        Ok(result) => (result.path, result.status),
+                        Err(_) => (None, "EVR could not finish recording the learning outcome."),
+                    };
+                let _ = on_event.send(ChatEvent::LearningFinished { path, status });
+            });
+        }
+        return Ok(Some(completed));
+    }
 
     let correction = if may_review && completed.memory_suggestion.is_none() {
         corrections::detect(message)
@@ -283,6 +327,7 @@ async fn stream_chat(
     note_path: Option<String>,
     assess_task: bool,
     previous_reply: Option<(PreviousReply, PreviousReplyMode)>,
+    use_legacy_suggestions: bool,
     on_event: &tauri::ipc::Channel<ChatEvent>,
 ) -> Result<(ChatCompletion, ConnectionSettings, String), String> {
     let (excerpt, memories) = if let Some(path) = note_path {
@@ -367,11 +412,12 @@ async fn stream_chat(
     })
     .await?;
 
-    let memory_suggestion = if !assess_task && source.is_none() && previous_reply.is_none() {
-        suggest_memory(message)
-    } else {
-        None
-    };
+    let memory_suggestion =
+        if use_legacy_suggestions && !assess_task && source.is_none() && previous_reply.is_none() {
+            suggest_memory(message)
+        } else {
+            None
+        };
 
     Ok((
         ChatCompletion {
@@ -385,6 +431,7 @@ async fn stream_chat(
             memory_sources,
             memory_suggestion,
             preference_check_pending: false,
+            learning_pending: false,
         },
         settings,
         wording,

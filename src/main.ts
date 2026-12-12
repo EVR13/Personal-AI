@@ -8,6 +8,7 @@ import { setupFolderRoutines } from "./folder-routines";
 import { setupGraphWorkspace } from "./graph-workspace";
 import { setupMemorySuggestions } from "./memory-suggestions";
 import { setupResponsePreferences } from "./response-preferences";
+import { setupSettingsNavigation } from "./settings-navigation";
 import { setupStartupSettings } from "./startup-settings";
 import { setupVaultSettings } from "./vault-settings";
 import { setupWorkspace } from "./workspace";
@@ -30,6 +31,7 @@ async function showAppVersion(): Promise<void> {
 
 window.addEventListener("DOMContentLoaded", () => {
   void showAppVersion();
+  setupSettingsNavigation();
   const workspace = setupWorkspace(
     () => void refreshGraphify(),
     (reset) => void dashboard.refresh(reset),

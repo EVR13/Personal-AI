@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/graph-workspace.css" />
+    <link rel="stylesheet" href="/src/workspace-design.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EVR</title>
     <script type="module" src="/src/main.ts" defer></script>
@@ -213,9 +214,12 @@
         <section
           id="chat-view"
           class="workspace"
-          aria-label="Local chat"
+          aria-labelledby="chat-heading"
           hidden
         >
+          <header class="chat-heading column">
+            <h2 id="chat-heading">Chat</h2>
+          </header>
           <section
             id="chat-transcript"
             class="transcript"
@@ -224,7 +228,6 @@
           >
             <div class="column">
               <div id="chat-empty" class="empty">
-                <h2>Local chat</h2>
                 <p>Send a message to your LM Studio model.</p>
               </div>
 
@@ -345,29 +348,33 @@
                 Enter to send · Shift+Enter for a new line
               </p>
 
-              <label class="assessment-option">
-                <input id="chat-assess" type="checkbox" />
-                Assess with notes
-              </label>
-              <details id="chat-attachment" class="attachment">
-                <summary>
-                  <span id="chat-attachment-label">Add Obsidian note</span>
-                </summary>
-                <div class="attachment-editor">
-                  <label for="chat-note">Path inside the selected vault</label>
-                  <input
-                    id="chat-note"
-                    type="text"
-                    maxlength="500"
-                    placeholder="Projects/EVR.md"
-                    spellcheck="false"
-                    autocomplete="off"
-                  />
-                  <button id="chat-note-clear" type="button" disabled>
-                    Clear note
-                  </button>
-                </div>
-              </details>
+              <div class="chat-context">
+                <label class="assessment-option">
+                  <input id="chat-assess" type="checkbox" />
+                  Assess with notes
+                </label>
+                <details id="chat-attachment" class="attachment">
+                  <summary>
+                    <span id="chat-attachment-label">Add Obsidian note</span>
+                  </summary>
+                  <div class="attachment-editor">
+                    <label for="chat-note"
+                      >Path inside the selected vault</label
+                    >
+                    <input
+                      id="chat-note"
+                      type="text"
+                      maxlength="500"
+                      placeholder="Projects/EVR.md"
+                      spellcheck="false"
+                      autocomplete="off"
+                    />
+                    <button id="chat-note-clear" type="button" disabled>
+                      Clear note
+                    </button>
+                  </div>
+                </details>
+              </div>
               <div class="composer-actions">
                 <p id="chat-status" role="status"></p>
                 <div class="button-group">
@@ -444,41 +451,41 @@
               </div>
             </section>
           </div>
-          <form id="memory-form" aria-labelledby="memory-title">
-            <h3 id="memory-title" class="settings-section-title">
-              Remember a fact
-            </h3>
-            <p id="memory-hint">
-              Save a new Markdown note in the selected vault.
-            </p>
-            <fieldset
-              id="memory-fields"
-              aria-describedby="memory-hint"
-              disabled
-            >
-              <label for="memory-name">Short name</label>
-              <input
-                id="memory-name"
-                type="text"
-                maxlength="48"
-                pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
-                placeholder="project-name"
-                title="Use letters, numbers, and single hyphens between words."
-                autocomplete="off"
-                spellcheck="false"
-                required
-              />
-              <label for="memory-fact">Fact to remember</label>
-              <textarea
-                id="memory-fact"
-                rows="3"
-                maxlength="600"
-                required
-              ></textarea>
-              <button class="primary" type="submit">Remember</button>
-            </fieldset>
-            <p id="memory-status" role="status"></p>
-          </form>
+          <details class="memory-create">
+            <summary id="memory-title">Remember a fact</summary>
+            <form id="memory-form" aria-labelledby="memory-title">
+              <p id="memory-hint">
+                Save a new Markdown note in the selected vault.
+              </p>
+              <fieldset
+                id="memory-fields"
+                aria-describedby="memory-hint"
+                disabled
+              >
+                <label for="memory-name">Short name</label>
+                <input
+                  id="memory-name"
+                  type="text"
+                  maxlength="48"
+                  pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*"
+                  placeholder="project-name"
+                  title="Use letters, numbers, and single hyphens between words."
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                />
+                <label for="memory-fact">Fact to remember</label>
+                <textarea
+                  id="memory-fact"
+                  rows="3"
+                  maxlength="600"
+                  required
+                ></textarea>
+                <button class="primary" type="submit">Remember</button>
+              </fieldset>
+              <p id="memory-status" role="status"></p>
+            </form>
+          </details>
         </section>
       </main>
     </div>
@@ -530,302 +537,366 @@
           <button id="connection-close" type="submit" autofocus>Close</button>
         </form>
       </div>
-      <form id="connection-form">
-        <h3 class="settings-section-title">LM Studio</h3>
-        <fieldset id="connection-fields" disabled>
-          <label for="connection-port">Port</label>
-          <input
-            id="connection-port"
-            type="number"
-            min="1"
-            max="65535"
-            step="1"
-            required
-          />
-          <label for="connection-model">Model ID</label>
-          <input
-            id="connection-model"
-            type="text"
-            maxlength="200"
-            spellcheck="false"
-            autocomplete="off"
-            required
-          />
 
-          <button id="connection-detect" type="button">
-            Detect loaded models
-          </button>
-          <div id="connection-detected" hidden>
-            <label for="connection-model-picker">Loaded chat models</label>
-            <select id="connection-model-picker" disabled>
-              <option value="">Choose a loaded model</option>
-            </select>
-          </div>
-
-          <button class="primary" type="submit">Save settings</button>
-        </fieldset>
-
-        <p id="connection-detect-status" role="status"></p>
-
-        <p id="connection-status" role="status"></p>
-      </form>
-
-      <form
-        id="response-preferences-form"
-        aria-labelledby="response-preferences-title"
-      >
-        <h3 id="response-preferences-title" class="settings-section-title">
-          Response preferences
-        </h3>
-        <fieldset id="response-preferences-fields" disabled>
-          <label for="response-preferences-wording"
-            >Defaults for future replies</label
-          >
-          <textarea
-            id="response-preferences-wording"
-            rows="4"
-            maxlength="400"
-            aria-describedby="response-preferences-help"
-          ></textarea>
-          <p id="response-preferences-help" class="composer-hint">
-            Save an empty field to return to the model’s defaults.
-          </p>
-          <button class="primary" type="submit">Save preferences</button>
-        </fieldset>
-        <p id="response-preferences-status" role="status"></p>
-        <button id="response-preferences-retry" type="button" hidden>
-          Retry loading
-        </button>
-      </form>
-
-      <section
-        id="windows-startup-settings"
-        aria-labelledby="windows-startup-title"
-      >
-        <h3 id="windows-startup-title" class="settings-section-title">
-          Windows startup
-        </h3>
-        <label id="startup-option">
-          <input
-            id="windows-startup"
-            type="checkbox"
-            aria-describedby="windows-startup-help"
-            disabled
-          />
-          Start EVR when I sign in to Windows
-        </label>
-        <p id="windows-startup-help" class="composer-hint">
-          EVR opens in the system tray after sign-in.
-        </p>
-        <p id="windows-startup-status" role="status"></p>
-      </section>
-
-      <section id="app-activity-settings" aria-labelledby="app-activity-title">
-        <h3 id="app-activity-title" class="settings-section-title">
-          Foreground activity
-        </h3>
-        <p id="app-activity-help" class="composer-hint">
-          Tracking starts off each time EVR opens. Once started, it measures
-          approximate foreground time, including while EVR is in the tray.
-        </p>
-        <label id="app-activity-save-option">
-          <input
-            id="app-activity-save-daily"
-            type="checkbox"
-            aria-describedby="app-activity-saving-help"
-            disabled
-          />
-          Save daily totals on this device
-        </label>
-        <p id="app-activity-saving-help" class="composer-hint">
-          Choose before starting or resuming. Saves app names and daily time
-          from that point so you can see today's totals after restarting EVR.
-        </p>
-
-        <label id="activity-questions-option">
-          <input
-            id="activity-questions-enabled"
-            type="checkbox"
-            aria-describedby="activity-questions-help"
-          />
-          Suggest questions from saved app activity
-        </label>
-        <p id="activity-questions-help" class="composer-hint">
-          EVR checks saved totals while you use it and asks about recurring
-          patterns in Chat. This choice is remembered on this device.
-        </p>
-        <p id="activity-questions-setting-status" role="status"></p>
-
-        <label id="activity-notifications-option">
-          <input
-            id="activity-notifications-enabled"
-            type="checkbox"
-            aria-describedby="activity-notifications-help"
-            disabled
-          />
-          Show Windows notifications for activity questions
-        </label>
-        <p id="activity-notifications-help" class="composer-hint">
-          Requires activity questions. Shows a banner when EVR is closed to the
-          tray.
-        </p>
-        <p id="activity-notifications-status" role="status"></p>
-        <div class="button-group">
+      <div class="settings-layout">
+        <nav id="settings-nav" aria-label="Settings categories">
           <button
-            id="app-activity-toggle"
             type="button"
-            aria-describedby="app-activity-help"
-            disabled
+            data-settings-nav="model"
+            aria-controls="connection-form response-preferences-form"
+            aria-pressed="true"
           >
-            Start tracking
+            Model
           </button>
-          <button id="app-activity-refresh" type="button">
-            Refresh totals
+          <button
+            type="button"
+            data-settings-nav="memory"
+            aria-controls="vault-settings"
+            aria-pressed="false"
+          >
+            Memory
           </button>
-        </div>
-        <p id="app-activity-status" role="status"></p>
-        <label>
-          View totals
-          <select id="app-activity-scope">
-            <option value="session">This session</option>
-            <option value="today">Today</option>
-          </select>
-        </label>
-        <table id="app-activity-totals">
-          <caption id="app-activity-caption">
-            Foreground time this session
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">App</th>
-              <th scope="col">Approximate time</th>
-            </tr>
-          </thead>
-          <tbody id="app-activity-rows"></tbody>
-        </table>
-      </section>
-
-      <section id="vault-settings" aria-labelledby="vault-settings-label">
-        <h3 id="vault-settings-label" class="settings-section-title">
-          Obsidian vault
-        </h3>
-        <p id="vault-path"></p>
-        <div class="button-group">
-          <button id="vault-choose" type="button" disabled>
-            Choose vault folder
+          <button
+            type="button"
+            data-settings-nav="windows"
+            aria-controls="windows-startup-settings app-activity-settings"
+            aria-pressed="false"
+          >
+            Windows
           </button>
-          <button id="vault-disconnect" type="button" disabled>
-            Disconnect vault
+          <button
+            type="button"
+            data-settings-nav="routines"
+            aria-controls="routine-settings"
+            aria-pressed="false"
+          >
+            Routines
           </button>
-        </div>
-        <p id="vault-status" role="status"></p>
-
-        <label class="assessment-option">
-          <input
-            id="chat-learning-enabled"
-            type="checkbox"
-            disabled
-            aria-describedby="chat-learning-help"
-          />
-          Learn automatically from Chat in this vault
-        </label>
-        <p id="chat-learning-help" class="composer-hint">
-          EVR can save short statements about lasting preferences or workflows
-          to the selected vault after a completed chat.
-        </p>
-        <p id="chat-learning-status" role="status"></p>
-        <button id="open-learning-history" type="button">
-          View learning history
-        </button>
-
-        <section aria-labelledby="vault-graphify-title">
-          <h4 id="vault-graphify-title">Graphify export</h4>
-          <p id="vault-graphify-path" class="composer-hint">
-            EVR Memory/graphify-out/graph.json
-          </p>
-          <button id="vault-graphify-refresh" type="button" disabled>
-            Refresh Graphify status
+          <button
+            type="button"
+            data-settings-nav="diagnostics"
+            aria-controls="diagnostics-settings"
+            aria-pressed="false"
+          >
+            Diagnostics
           </button>
-          <p id="vault-graphify-status" role="status"></p>
+        </nav>
+        <div id="settings-content">
+          <form id="connection-form">
+            <h3 class="settings-section-title">LM Studio</h3>
+            <fieldset id="connection-fields" disabled>
+              <label for="connection-port">Port</label>
+              <input
+                id="connection-port"
+                type="number"
+                min="1"
+                max="65535"
+                step="1"
+                required
+              />
+              <label for="connection-model">Model ID</label>
+              <input
+                id="connection-model"
+                type="text"
+                maxlength="200"
+                spellcheck="false"
+                autocomplete="off"
+                required
+              />
 
-          <label id="graphify-notifications-option">
-            <input
-              id="graphify-notifications-enabled"
-              type="checkbox"
-              aria-describedby="graphify-notifications-help"
-              disabled
-            />
-            Show Windows reminders for Graphify rebuilds
-          </label>
-          <p id="graphify-notifications-help" class="composer-hint">
-            EVR can remind you when the selected vault’s graph needs a rebuild
-            while EVR is in the tray.
-          </p>
-          <p id="graphify-notifications-status" role="status" hidden></p>
+              <button id="connection-detect" type="button">
+                Detect loaded models
+              </button>
+              <div id="connection-detected" hidden>
+                <label for="connection-model-picker">Loaded chat models</label>
+                <select id="connection-model-picker" disabled>
+                  <option value="">Choose a loaded model</option>
+                </select>
+              </div>
 
-          <details id="vault-graphify-rebuild">
-            <summary>Rebuild Graphify export</summary>
-            <p class="composer-hint">
-              Prepare a temporary copy of your approved memories. Run Graphify
-              locally using the folder and LM Studio settings shown here, then
-              apply the rebuilt export.
+              <button class="primary" type="submit">Save settings</button>
+            </fieldset>
+
+            <p id="connection-detect-status" role="status"></p>
+
+            <p id="connection-status" role="status"></p>
+          </form>
+
+          <form
+            id="response-preferences-form"
+            aria-labelledby="response-preferences-title"
+          >
+            <h3 id="response-preferences-title" class="settings-section-title">
+              Response preferences
+            </h3>
+            <fieldset id="response-preferences-fields" disabled>
+              <label for="response-preferences-wording"
+                >Defaults for future replies</label
+              >
+              <textarea
+                id="response-preferences-wording"
+                rows="4"
+                maxlength="400"
+                aria-describedby="response-preferences-help"
+              ></textarea>
+              <p id="response-preferences-help" class="composer-hint">
+                Save an empty field to return to the model’s defaults.
+              </p>
+              <button class="primary" type="submit">Save preferences</button>
+            </fieldset>
+            <p id="response-preferences-status" role="status"></p>
+            <button id="response-preferences-retry" type="button" hidden>
+              Retry loading
+            </button>
+          </form>
+
+          <section
+            id="windows-startup-settings"
+            aria-labelledby="windows-startup-title"
+          >
+            <h3 id="windows-startup-title" class="settings-section-title">
+              Windows startup
+            </h3>
+            <label id="startup-option">
+              <input
+                id="windows-startup"
+                type="checkbox"
+                aria-describedby="windows-startup-help"
+                disabled
+              />
+              Start EVR when I sign in to Windows
+            </label>
+            <p id="windows-startup-help" class="composer-hint">
+              EVR opens in the system tray after sign-in.
             </p>
+            <p id="windows-startup-status" role="status"></p>
+          </section>
+
+          <section
+            id="app-activity-settings"
+            aria-labelledby="app-activity-title"
+          >
+            <h3 id="app-activity-title" class="settings-section-title">
+              Foreground activity
+            </h3>
+            <p id="app-activity-help" class="composer-hint">
+              Tracking starts off each time EVR opens. Once started, it measures
+              approximate foreground time, including while EVR is in the tray.
+            </p>
+            <label id="app-activity-save-option">
+              <input
+                id="app-activity-save-daily"
+                type="checkbox"
+                aria-describedby="app-activity-saving-help"
+                disabled
+              />
+              Save daily totals on this device
+            </label>
+            <p id="app-activity-saving-help" class="composer-hint">
+              Choose before starting or resuming. Saves app names and daily time
+              from that point so you can see today's totals after restarting
+              EVR.
+            </p>
+
+            <label id="activity-questions-option">
+              <input
+                id="activity-questions-enabled"
+                type="checkbox"
+                aria-describedby="activity-questions-help"
+              />
+              Suggest questions from saved app activity
+            </label>
+            <p id="activity-questions-help" class="composer-hint">
+              EVR checks saved totals while you use it and asks about recurring
+              patterns in Chat. This choice is remembered on this device.
+            </p>
+            <p id="activity-questions-setting-status" role="status"></p>
+
+            <label id="activity-notifications-option">
+              <input
+                id="activity-notifications-enabled"
+                type="checkbox"
+                aria-describedby="activity-notifications-help"
+                disabled
+              />
+              Show Windows notifications for activity questions
+            </label>
+            <p id="activity-notifications-help" class="composer-hint">
+              Requires activity questions. Shows a banner when EVR is closed to
+              the tray.
+            </p>
+            <p id="activity-notifications-status" role="status"></p>
             <div class="button-group">
-              <button id="vault-graphify-prepare" type="button" disabled>
-                Prepare rebuild
+              <button
+                id="app-activity-toggle"
+                type="button"
+                aria-describedby="app-activity-help"
+                disabled
+              >
+                Start tracking
               </button>
-              <button id="vault-graphify-apply" type="button" disabled>
-                Apply rebuilt export
-              </button>
-              <button id="vault-graphify-discard" type="button" disabled>
-                Discard rebuild
+              <button id="app-activity-refresh" type="button">
+                Refresh totals
               </button>
             </div>
-            <p id="vault-graphify-rebuild-status" role="status"></p>
-            <pre id="vault-graphify-instructions" hidden></pre>
-          </details>
-        </section>
-      </section>
+            <p id="app-activity-status" role="status"></p>
+            <label>
+              View totals
+              <select id="app-activity-scope">
+                <option value="session">This session</option>
+                <option value="today">Today</option>
+              </select>
+            </label>
+            <table id="app-activity-totals">
+              <caption id="app-activity-caption">
+                Foreground time this session
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">App</th>
+                  <th scope="col">Approximate time</th>
+                </tr>
+              </thead>
+              <tbody id="app-activity-rows"></tbody>
+            </table>
+          </section>
 
-      <section id="diagnostics-settings" aria-labelledby="diagnostics-title">
-        <h3 id="diagnostics-title" class="settings-section-title">
-          Diagnostics
-        </h3>
-        <p class="composer-hint">
-          Check your saved settings, local model, vault, and Graphify export.
-        </p>
-        <button id="diagnostics-run" type="button">Run diagnostics</button>
-        <p id="diagnostics-status" role="status"></p>
-        <ul
-          id="diagnostics-results"
-          aria-label="Diagnostic results"
-          hidden
-        ></ul>
-      </section>
+          <section id="vault-settings" aria-labelledby="vault-settings-label">
+            <h3 id="vault-settings-label" class="settings-section-title">
+              Obsidian vault
+            </h3>
+            <p id="vault-path"></p>
+            <div class="button-group">
+              <button id="vault-choose" type="button" disabled>
+                Choose vault folder
+              </button>
+              <button id="vault-disconnect" type="button" disabled>
+                Disconnect vault
+              </button>
+            </div>
+            <p id="vault-status" role="status"></p>
 
-      <section id="routine-settings" aria-labelledby="routine-title">
-        <h3 id="routine-title" class="settings-section-title">
-          Folder routines
-        </h3>
-        <fieldset id="routine-fields" aria-labelledby="routine-title" disabled>
-          <label for="routine-name">Routine name</label>
-          <input id="routine-name" type="text" maxlength="60" required />
-          <p id="routine-folder" class="composer-hint">
-            Choose a folder to open in File Explorer.
-          </p>
-          <div class="button-group">
-            <button id="routine-choose" type="button">Choose folder</button>
-            <button id="routine-approve" class="primary" type="button" disabled>
-              Approve routine
+            <label class="assessment-option">
+              <input
+                id="chat-learning-enabled"
+                type="checkbox"
+                disabled
+                aria-describedby="chat-learning-help"
+              />
+              Learn automatically from Chat in this vault
+            </label>
+            <p id="chat-learning-help" class="composer-hint">
+              EVR can save short statements about lasting preferences or
+              workflows to the selected vault after a completed chat.
+            </p>
+            <p id="chat-learning-status" role="status"></p>
+            <button id="open-learning-history" type="button">
+              View learning history
             </button>
-          </div>
-          <ul id="routine-list" aria-label="Saved folder routines"></ul>
-          <button id="routine-refresh" type="button">
-            Refresh saved routines
-          </button>
-        </fieldset>
-        <p id="routine-status" role="status"></p>
-      </section>
+
+            <section aria-labelledby="vault-graphify-title">
+              <h4 id="vault-graphify-title">Graphify export</h4>
+              <p id="vault-graphify-path" class="composer-hint">
+                EVR Memory/graphify-out/graph.json
+              </p>
+              <button id="vault-graphify-refresh" type="button" disabled>
+                Refresh Graphify status
+              </button>
+              <p id="vault-graphify-status" role="status"></p>
+
+              <label id="graphify-notifications-option">
+                <input
+                  id="graphify-notifications-enabled"
+                  type="checkbox"
+                  aria-describedby="graphify-notifications-help"
+                  disabled
+                />
+                Show Windows reminders for Graphify rebuilds
+              </label>
+              <p id="graphify-notifications-help" class="composer-hint">
+                EVR can remind you when the selected vault’s graph needs a
+                rebuild while EVR is in the tray.
+              </p>
+              <p id="graphify-notifications-status" role="status" hidden></p>
+
+              <details id="vault-graphify-rebuild">
+                <summary>Rebuild Graphify export</summary>
+                <p class="composer-hint">
+                  Prepare a temporary copy of your approved memories. Run
+                  Graphify locally using the folder and LM Studio settings shown
+                  here, then apply the rebuilt export.
+                </p>
+                <div class="button-group">
+                  <button id="vault-graphify-prepare" type="button" disabled>
+                    Prepare rebuild
+                  </button>
+                  <button id="vault-graphify-apply" type="button" disabled>
+                    Apply rebuilt export
+                  </button>
+                  <button id="vault-graphify-discard" type="button" disabled>
+                    Discard rebuild
+                  </button>
+                </div>
+                <p id="vault-graphify-rebuild-status" role="status"></p>
+                <pre id="vault-graphify-instructions" hidden></pre>
+              </details>
+            </section>
+          </section>
+
+          <section
+            id="diagnostics-settings"
+            aria-labelledby="diagnostics-title"
+          >
+            <h3 id="diagnostics-title" class="settings-section-title">
+              Diagnostics
+            </h3>
+            <p class="composer-hint">
+              Check your saved settings, local model, vault, and Graphify
+              export.
+            </p>
+            <button id="diagnostics-run" type="button">Run diagnostics</button>
+            <p id="diagnostics-status" role="status"></p>
+            <ul
+              id="diagnostics-results"
+              aria-label="Diagnostic results"
+              hidden
+            ></ul>
+          </section>
+
+          <section id="routine-settings" aria-labelledby="routine-title">
+            <h3 id="routine-title" class="settings-section-title">
+              Folder routines
+            </h3>
+            <fieldset
+              id="routine-fields"
+              aria-labelledby="routine-title"
+              disabled
+            >
+              <label for="routine-name">Routine name</label>
+              <input id="routine-name" type="text" maxlength="60" required />
+              <p id="routine-folder" class="composer-hint">
+                Choose a folder to open in File Explorer.
+              </p>
+              <div class="button-group">
+                <button id="routine-choose" type="button">Choose folder</button>
+                <button
+                  id="routine-approve"
+                  class="primary"
+                  type="button"
+                  disabled
+                >
+                  Approve routine
+                </button>
+              </div>
+              <ul id="routine-list" aria-label="Saved folder routines"></ul>
+              <button id="routine-refresh" type="button">
+                Refresh saved routines
+              </button>
+            </fieldset>
+            <p id="routine-status" role="status"></p>
+          </section>
+        </div>
+      </div>
     </dialog>
   </body>
 </html>

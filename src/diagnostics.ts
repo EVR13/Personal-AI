@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { focusSettingsControl } from "./settings-navigation";
 
 type Area = "settings" | "lm_studio" | "vault" | "graphify";
 type Level = "ready" | "info" | "review";
@@ -68,7 +69,7 @@ function renderFinding(finding: Finding): HTMLLIElement {
       if (destination.parentElement instanceof HTMLDetailsElement) {
         destination.parentElement.open = true;
       }
-      destination.focus();
+      focusSettingsControl(destination);
     });
     item.append(review);
   }

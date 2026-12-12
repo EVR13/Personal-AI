@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { focusSettingsControl } from "./settings-navigation";
 
 export function setupResponsePreferences(): (draft: string) => string | null {
   const dialog = document.querySelector<HTMLDialogElement>(
@@ -101,8 +102,7 @@ export function setupResponsePreferences(): (draft: string) => string | null {
         ? "Shorten the draft to 400 characters before saving."
         : "Review the draft and save it to apply it to future replies.";
 
-    dialog.showModal();
-    wording.focus();
+    focusSettingsControl(wording);
     return null;
   };
 }

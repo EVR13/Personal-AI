@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { focusSettingsControl } from "./settings-navigation";
 
 type Group = "linked" | "saved" | "routines";
 type Note = {
@@ -581,9 +582,8 @@ export function setupGraphWorkspace(
     if (!selected) return;
     closeSheet();
     if (selected.path) openMemory(selected.path);
-    else {
-      element<HTMLButtonElement>("connection-open").click();
-      element("routine-refresh").focus();
+    else if (!element<HTMLButtonElement>("connection-open").disabled) {
+      focusSettingsControl(element<HTMLButtonElement>("routine-refresh"));
     }
   });
 

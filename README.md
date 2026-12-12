@@ -11,13 +11,27 @@ npm.cmd ci
 npm.cmd run tauri dev
 ```
 
+## Settings navigation
+
+Open **Settings** from the top bar and choose a category.
+
+| Category        | Controls                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| **Model**       | LM Studio connection, loaded models, and response preferences                            |
+| **Memory**      | Obsidian vault, automatic learning, Learning history shortcut, and Graphify              |
+| **Windows**     | Sign-in startup, foreground app tracking, activity questions, and activity notifications |
+| **Routines**    | Saved folders, checklist approval, and Run                                               |
+| **Diagnostics** | Read-only checks and improvement proposals                                               |
+
+Settings returns to the last category you used during the current launch. Review actions open the relevant category directly. In **Menu → Memory**, expand **Remember a fact** to save a note manually.
+
 ## Windows tray
 
 Closing the EVR window with **X** or **Alt+F4** keeps EVR running in the Windows system tray. Left-click the EVR icon or right-click it and choose **Open EVR** to restore the same window. If the icon is tucked away, check **Show hidden icons**.
 
 Choose **Quit EVR** from the tray menu to end the session. Save anything you want to keep before quitting. Drafts and the current chat exchange live in the running session.
 
-In an installed Windows build, open **Settings → Windows startup** and select **Start EVR when I sign in to Windows**. This registers EVR for the current Windows account. EVR starts in the tray after sign-in. Opening the installed app again restores the running window.
+In an installed Windows build, open **Settings → Windows → Windows startup** and select **Start EVR when I sign in to Windows**. This registers EVR for the current Windows account. EVR starts in the tray after sign-in. Opening the installed app again restores the running window.
 
 Windows **Settings → Apps → Startup** controls whether registered apps may launch. Turn startup off in EVR before uninstalling a test build. If the app moves to another location, turn startup off and back on from the new installation.
 
@@ -27,7 +41,7 @@ In an installed Windows build, right-click the EVR tray icon and choose **Send t
 
 If the banner is missing, check **Windows Settings → System → Notifications** for EVR's banner setting and **Do Not Disturb**.
 
-In the installed app, enable **Suggest questions from saved app activity** and **Show Windows notifications for activity questions** under **Settings → Foreground activity**. When EVR is closed to the tray, it checks saved totals on hide and periodically while running. A qualifying pattern can request one generic banner per seven days. App names and usage evidence are shown in Chat.
+In the installed app, enable **Suggest questions from saved app activity** and **Show Windows notifications for activity questions** under **Settings → Windows → Foreground activity**. When EVR is closed to the tray, it checks saved totals on hide and periodically while running. A qualifying pattern can request one generic banner per seven days. App names and usage evidence are shown in Chat.
 
 Select the banner while it is visible to restore EVR and review the question. If a dialog is open, close it normally to continue to the question. If the banner expires, use **Open EVR** from the tray and open Chat. **Dismiss for a week** also defers activity banners. Turning either setting off stops new requests after EVR applies the change. Windows may still display a banner already queued.
 
@@ -55,7 +69,7 @@ Enable **Suggest questions from saved app activity** to let EVR check the last s
 
 ## Local chat
 
-EVR can suggest a lasting response preference from ordinary chat, such as “Long replies are hard for me to follow.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
+EVR can suggest a lasting response preference from ordinary chat, such as “Long replies are hard for me to follow.” In the suggestion card, choose **Review → Apply to future replies…**. Review the draft in Settings and choose **Save preferences** to activate it. You can also edit the wording directly in **Settings → Model → Response preferences**. Saving an empty field returns EVR to the model’s defaults. A different style requested in the current message takes priority.
 
 EVR can also ask **Remember this preference?** after two matching corrections within the last eight completed ordinary chat turns. Start with a regular question, then try “That reply was too long” and “Your answer was too wordy” on separate turns.
 
@@ -67,7 +81,7 @@ The correction check recognizes common English feedback about brevity, detail, p
 
 Press **Enter** in the message box to send, or **Shift+Enter** to add a new line.
 
-Start LM Studio’s local server and load your model. In EVR, open **Settings → LM Studio**, check the port, and choose **Detect loaded models**. Pick a model and click **Save settings** to use it. You can also enter a Model ID manually. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
+Start LM Studio’s local server and load your model. In EVR, open **Settings → Model → LM Studio**, check the port, and choose **Detect loaded models**. Pick a model and click **Save settings** to use it. You can also enter a Model ID manually. The defaults are port `5985` and model `prism-ml/bonsai-27b`.
 
 EVR saves its connection settings in `%LOCALAPPDATA%\com.evr13.evr\evr-settings.sqlite3`. If LM Studio requires an API token, set `EVR_LM_STUDIO_TOKEN` in the environment before starting EVR.
 
@@ -87,7 +101,7 @@ For ordinary chat, EVR can automatically include up to two relevant facts from t
 
 EVR can read a local Graphify export at `EVR Memory/graphify-out/graph.json` in the selected vault. When keyword recall finds one fact, a direct Graphify link can supply a second approved fact within the existing context budget. Build the graph from the notes you want connected, use the local LM Studio endpoint for Markdown extraction, and rebuild after editing linked notes.
 
-In **Settings → Obsidian vault → Graphify export**, choose **Refresh Graphify status** to check whether EVR can read the export. EVR shows its node and link counts, modification time, and how many saved memories are newer. Rebuild the export and refresh after adding or editing memories you want included. The timestamp check helps spot changes since export. Individual chats still need a relevant approved link before EVR uses the graph.
+In **Settings → Memory → Obsidian vault → Graphify export**, choose **Refresh Graphify status** to check whether EVR can read the export. EVR shows its node and link counts, modification time, and how many saved memories are newer. Rebuild the export and refresh after adding or editing memories you want included. The timestamp check helps spot changes since export. Individual chats still need a relevant approved link before EVR uses the graph.
 
 EVR suggests a rebuild when it finds at least two distinct changes against the selected vault’s readable export. It counts newer approved notes and managed note sources in the export that no longer match an active saved memory. EVR checks after saving, correcting, or forgetting a memory, when the app regains focus, and when you refresh Memory. **Review rebuild** opens the existing Settings controls. **Dismiss** hides the suggestion for that export during the current EVR session. If the vault has no eligible memories left, Settings shows the missing sources without prompting you to rebuild.
 
@@ -147,7 +161,7 @@ Open **Menu → History** or choose **View learning history** in Obsidian vault 
 
 ## Folder routines
 
-In **Settings → Folder routines**, enter a name, choose a folder, and review the full path. **Approve routine** stores the name, folder path, and approval in local settings. Saved routines appear after restart. **Revoke approval** keeps the routine visible and marks its approval as revoked. Use **Approve again** to approve that saved path explicitly. To teach a different folder, choose it and use a new routine name.
+In **Settings → Routines**, enter a name, choose a folder, and review the full path. **Approve routine** stores the name, folder path, and approval in local settings. Saved routines appear after restart. **Revoke approval** keeps the routine visible and marks its approval as revoked. Use **Approve again** to approve that saved path explicitly. To teach a different folder, choose it and use a new routine name.
 
 Choose **Run** beside an approved routine to open its saved folder in File Explorer. EVR checks the current approval and folder location every time. If a folder moves or the saved path points somewhere else, restore the original location or teach a new routine. **Revoke approval** removes Run until you explicitly approve that saved path again.
 

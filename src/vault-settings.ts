@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { focusSettingsControl } from "./settings-navigation";
 
 type GraphifyReport = { vault: string } & (
   | { state: "missing" | "unavailable" | "invalid" | "too_large" }
@@ -305,8 +306,7 @@ export function setupVaultSettings(
   reviewRebuild.addEventListener("click", () => {
     if (!activeSuggestion || dialog.open) return;
     rebuildDetails.open = true;
-    dialog.showModal();
-    rebuildSummary.focus();
+    focusSettingsControl(rebuildSummary);
   });
 
   dismissRebuild.addEventListener("click", () => {

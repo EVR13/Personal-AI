@@ -53,3 +53,4 @@
 - Centered the EVR window at startup.
 - Changed the chat composer to send on Enter and add a line on Shift+Enter.
 - Redesigned the Chat-first workspace and added a Memory view with saved note previews and a Use in chat action.
+- Matched Chat and Memory to the graph workspace and organized Settings into categories with direct review shortcuts.

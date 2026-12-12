@@ -33,6 +33,7 @@ window.addEventListener("DOMContentLoaded", () => {
   const workspace = setupWorkspace(
     () => void refreshGraphify(),
     (reset) => void dashboard.refresh(reset),
+    () => refreshLearning(),
   );
   const dashboard = setupGraphWorkspace(
     workspace.draftGraphQuestion,
@@ -49,7 +50,7 @@ window.addEventListener("DOMContentLoaded", () => {
   setupDiagnostics();
   const reviewPreferences = setupResponsePreferences();
   const suggestions = setupMemorySuggestions(onMemorySaved, reviewPreferences);
-  const refreshLearning = setupChatLearning();
+  const refreshLearning = setupChatLearning(workspace.openHistory);
   setupChat(workspace.setChatBusy, suggestions, (path) => {
     if (path) onMemorySaved(path);
     refreshLearning();

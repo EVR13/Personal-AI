@@ -25,7 +25,11 @@ function element<T extends HTMLElement>(selector: string): T {
 export function setupWorkspace(
   checkGraphify: () => void,
   refreshGraph: (reset: boolean) => void,
+  refreshHistory: () => void,
 ) {
+  const historyView = element<HTMLElement>("#history-view");
+  const historyButton = element<HTMLButtonElement>("#show-history");
+  const historyHeading = element<HTMLHeadingElement>("#history-heading");
   const graphView = element<HTMLElement>("#graph-view");
   const graphButton = element<HTMLButtonElement>("#show-graph");
   const graphHeading = element<HTMLHeadingElement>("#graph-heading");
@@ -155,7 +159,7 @@ export function setupWorkspace(
   }
 
   function showView(
-    view: "graph" | "chat" | "memory",
+    view: "graph" | "chat" | "memory" | "history",
     focus = true,
     preferredPath?: string,
   ): void {
@@ -165,6 +169,8 @@ export function setupWorkspace(
     graphControls.hidden = !graph;
     graphSearch.hidden = !graph;
     memoryView.hidden = !memory;
+    historyView.hidden = view !== "history";
+    historyButton.setAttribute("aria-pressed", String(view === "history"));
     chatView.hidden = view !== "chat";
     graphButton.setAttribute("aria-pressed", String(graph));
     memoryButton.setAttribute("aria-pressed", String(memory));
@@ -177,6 +183,9 @@ export function setupWorkspace(
     } else if (memory) {
       if (focus) memoryHeading.focus();
       void refresh(preferredPath);
+    } else if (view === "history") {
+      if (focus) historyHeading.focus();
+      refreshHistory();
     } else if (focus) {
       input.focus();
     }
@@ -347,6 +356,7 @@ export function setupWorkspace(
   graphButton.addEventListener("click", () => showView("graph"));
   chatButton.addEventListener("click", () => showView("chat"));
   memoryButton.addEventListener("click", () => showView("memory"));
+  historyButton.addEventListener("click", () => showView("history"));
   element<HTMLButtonElement>("#open-chat").addEventListener("click", () =>
     showView("chat"),
   );
@@ -363,6 +373,9 @@ export function setupWorkspace(
   });
 
   return {
+    openHistory(): void {
+      showView("history");
+    },
     openGraphMemory(path: string): void {
       showView("memory", true, path);
     },
@@ -394,6 +407,7 @@ export function setupWorkspace(
     setChatBusy(busy: boolean): void {
       graphButton.disabled = busy;
       memoryButton.disabled = busy;
+      historyButton.disabled = busy;
     },
     vaultChanged(): void {
       refreshGraph(true);

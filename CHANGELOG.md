@@ -44,6 +44,7 @@
 - Added read-only diagnostics for EVR settings, LM Studio, the selected vault, and Graphify, with explanations and suggested next steps for review.
 - Added read-only diagnostics for EVR settings, LM Studio, the selected vault, and Graphify, with explanations and suggested next steps for review.
 - Added per-vault automatic chat learning using LM Studio, with a local record of saved, skipped, and failed decisions.
+- Opened up the graph canvas, separated the Ask EVR dock, and moved learning decisions into a dedicated History view.
 
 ### Changed
 

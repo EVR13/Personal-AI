@@ -152,7 +152,7 @@ export function setupGraphWorkspace(
     if (narrow.matches) sheet.append(inspector);
     else {
       closeSheet();
-      desktop.append(inspector);
+      desktop.prepend(inspector);
     }
     sizePlane();
   }
@@ -169,7 +169,13 @@ export function setupGraphWorkspace(
         ? `Edited ${new Date(record.time).toLocaleDateString()}`
         : "";
     recordOpen.hidden = !record;
-    question.hidden = !record;
+    element("graph-ask-record").hidden = !record;
+    element("graph-feature").hidden = Boolean(record);
+    element("graph-metrics").hidden = Boolean(record);
+
+    const context = element("graph-question-context");
+    context.textContent = record?.title ?? "General Chat";
+    context.title = context.textContent;
 
     const notes = graph?.notes ?? [];
     const related = record?.path
@@ -249,7 +255,6 @@ export function setupGraphWorkspace(
       .filter(Boolean)
       .join("\n\n");
     insight.hidden = !insight.textContent;
-    element("graph-question-status").textContent = "";
   }
 
   function render(): void {
@@ -339,7 +344,6 @@ export function setupGraphWorkspace(
 
     node("root", "EVR", "root", 75, middle, !selected, () => {
       selected = undefined;
-      questionText.value = "";
       closeSheet();
       render();
     });
@@ -352,7 +356,7 @@ export function setupGraphWorkspace(
       connect(118, middle, 161, y, current ? "picked" : "");
       node(
         group.id,
-        `${group.title} · ${count}`,
+        group.title,
         "category",
         231,
         y,
@@ -362,11 +366,10 @@ export function setupGraphWorkspace(
           activeGroup = group.id;
           if (selected?.group !== group.id) {
             selected = undefined;
-            questionText.value = "";
           }
           render();
         },
-        undefined,
+        String(count),
         group.icon,
       );
 
@@ -383,7 +386,6 @@ export function setupGraphWorkspace(
             yy,
             picked,
             () => {
-              if (selected?.id !== record.id) questionText.value = "";
               selected = record;
               render();
               if (narrow.matches && !sheet.open) sheet.showModal();
@@ -393,6 +395,39 @@ export function setupGraphWorkspace(
         });
       }
     });
+
+    const selectedPath = selected?.path;
+    let visibleLinks = 0;
+
+    if (selectedPath) {
+      const origin = displayed.findIndex(
+        (record) => record.path === selectedPath,
+      );
+
+      if (origin !== -1) {
+        const linkedPaths = new Set<string>();
+
+        for (const [left, right] of graph?.pairs ?? []) {
+          if (left === selectedPath) linkedPaths.add(right);
+          if (right === selectedPath) linkedPaths.add(left);
+        }
+
+        displayed.forEach((record, index) => {
+          if (!record.path || !linkedPaths.has(record.path)) return;
+
+          const start = first + origin * 48;
+          const end = first + index * 48;
+          const edge = document.createElementNS(lines.namespaceURI!, "path");
+          edge.setAttribute(
+            "d",
+            `M548,${start} C578,${start} 578,${end} 548,${end}`,
+          );
+          edge.setAttribute("class", "verified-link");
+          lines.append(edge);
+          visibleLinks += 1;
+        });
+      }
+    }
 
     const exportStatus =
       graph?.export === "readable"
@@ -409,6 +444,7 @@ export function setupGraphWorkspace(
           ? "No matching records"
           : "Save a memory or add a routine to start",
       exportStatus,
+      visibleLinks ? "Dashed arcs show verified links" : "",
       graph?.unreadable_notes
         ? `${graph.unreadable_notes} unreadable notes`
         : "",
@@ -500,6 +536,14 @@ export function setupGraphWorkspace(
   narrow.addEventListener("change", placeInspector);
   new ResizeObserver(sizePlane).observe(viewport);
   element("graph-close-sheet").addEventListener("click", closeSheet);
+  element("graph-ask-record").addEventListener("click", () => {
+    closeSheet();
+    questionText.focus();
+  });
+
+  questionText.addEventListener("input", () => {
+    element("graph-question-status").textContent = "";
+  });
   element("connection-settings").addEventListener(
     "close",
     () => void refresh(),
@@ -545,21 +589,18 @@ export function setupGraphWorkspace(
 
   question.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!selected) return;
     const text = questionText.value.trim();
     if (!text) return;
-    const draft = selected.path
-      ? text
-      : `About my saved routine "${selected.title}" (${selected.status}): ${text}`;
-    const wasOpen = sheet.open;
-    closeSheet();
-    const error = draftQuestion(draft, selected.path);
-    if (error) {
-      if (wasOpen) sheet.showModal();
-      element("graph-question-status").textContent = error;
-    } else {
-      questionText.value = "";
-    }
+
+    const record = selected;
+    const draft =
+      record && !record.path
+        ? `About my saved routine "${record.title}" (${record.status}): ${text}`
+        : text;
+
+    const error = draftQuestion(draft, record?.path ?? null);
+    element("graph-question-status").textContent = error ?? "";
+    if (!error) questionText.value = "";
   });
 
   placeInspector();

@@ -143,7 +143,7 @@ The settings database upgrades to schema 6 while preserving the saved LM Studio 
 
 Enable **Learn automatically from Chat in this vault** under **Settings → Obsidian vault**. EVR asks the selected local model whether an eligible completed chat statement is a lasting preference, a reusable workflow, or something to skip. If the model chooses to remember it, EVR saves the statement verbatim as a managed note. The check handles one short statement at a time. Use ordinary Chat for the test, with no attachment or assessment.
 
-**Learning history** shows the latest 40 outcomes for the selected vault. The database records the model, action, and note reference. Read saved facts in Memory. EVR reserves a decision before writing the note, so a retry can recognize a previously handled statement. If a write was interrupted, History checks whether the matching note exists and reports an unconfirmed outcome when it cannot verify the write.
+Open **Menu → History** or choose **View learning history** in Obsidian vault settings. History shows the latest 40 outcomes for the selected vault and can filter saved, skipped, and failed or interrupted decisions. The database records the model, action, and note reference. Read saved facts in Memory. EVR reserves a decision before writing the note, so a retry can recognize a previously handled statement. If a write was interrupted, History checks whether the matching note exists and reports an unconfirmed outcome when it cannot verify the write.
 
 ## Folder routines
 
